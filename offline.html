@@ -1,0 +1,2096 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Japan Rent Audit — offline-first itemized audit of Japanese rental move-in quotes and polite Japanese negotiation email generator.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Japan Rent Audit — Rental Initial Cost Auditor">
+  <meta property="og:description" content="Flag statutory brokerage caps vs negotiable junk fees in Japanese rental quotes, and generate a polite Japanese negotiation email 100% locally.">
+  <title>Japan Rent Audit</title>
+  <meta name="robots" content="noindex">
+  <style>
+:root {
+  --bg: #f5f3ec;
+  --surface: #fffef9;
+  --surface-soft: #f0eee5;
+  --ink: #2c382f;
+  --ink-soft: #5a655c;
+  --accent: #345747;
+  --accent-ink: #ffffff;
+  --line: #dfddd2;
+  --line-strong: #c8c5b6;
+  --danger-ink: #8f2d22;
+  --danger-bg: #fbeceb;
+  --warn-ink: #7a4f0a;
+  --warn-bg: #fdf4e3;
+  --deposit-ink: #354c5c;
+  --deposit-bg: #ebf1f5;
+  --ok-ink: #274c3b;
+  --ok-bg: #eaf2ed;
+  --radius: 12px;
+  --tap-min: 44px;
+  --top-gap: 40px;
+  font: 100%/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(40px, 6svh, 72px); }
+}
+
+@media (max-height: 500px) {
+  :root { --top-gap: 28px; }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+           max(14px, env(safe-area-inset-right))
+           max(24px, env(safe-area-inset-bottom))
+           max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  justify-items: center;
+}
+
+main {
+  width: min(100%, 68rem);
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.title-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+#appTitle {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.ver-meta {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  user-select: text;
+}
+
+.beta-tag {
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.byline {
+  color: var(--ink-soft);
+  opacity: 0.88;
+}
+
+.header-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+button,
+select,
+input,
+textarea,
+#offline {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+select,
+#offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 0;
+  border-radius: var(--radius);
+  background: #e5e5dc;
+  padding: 8px 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#language {
+  min-width: max(7.4rem, 112px);
+  max-width: none;
+  white-space: nowrap;
+  font-size: 0.95rem;
+}
+
+#help {
+  padding: 8px;
+  font-weight: 700;
+}
+
+button:active {
+  filter: brightness(0.92);
+}
+
+:focus-visible {
+  outline: 3px solid #246454;
+  outline-offset: 2px;
+}
+
+.error-banner,
+.undo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  border: 1px solid #e7d5b0;
+  font-size: 0.92rem;
+}
+
+.error-banner[hidden],
+.undo-bar[hidden] {
+  display: none;
+}
+
+.btn-inline {
+  min-height: 36px;
+  min-width: auto;
+  padding: 6px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+@media (min-width: 860px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 18px;
+  }
+  .result-col {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+.audit-col,
+.result-col {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.card-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.card-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.btn-ghost {
+  background: var(--surface-soft);
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.rent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  font-size: 0.86rem;
+  color: var(--ink-soft);
+  min-width: 0;
+}
+
+.yen-box {
+  display: flex;
+  align-items: center;
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  padding-inline: 10px;
+  min-height: 44px;
+}
+
+.yen-box:focus-within {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.yen-prefix {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  margin-inline-end: 6px;
+  user-select: none;
+}
+
+input[type="text"] {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 8px 0;
+  font-size: 1rem;
+  color: var(--ink);
+  outline: none;
+}
+
+input[inputmode="numeric"] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.prop-field input[type="text"] {
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  padding: 9px 11px;
+  min-height: 44px;
+  text-align: left;
+  font-weight: 400;
+}
+
+.prop-field input[type="text"]:focus {
+  border-color: var(--accent);
+  background: var(--surface);
+}
+
+.cap-hint {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+
+.items-meta {
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.quote-list {
+  display: grid;
+  gap: 8px;
+}
+
+.quote-row {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 11px 12px;
+  background: #fcfbf6;
+  display: grid;
+  gap: 8px;
+  transition: border-color 0.15s ease;
+}
+
+.quote-row[data-status="junk"],
+.quote-row[data-status="overcap"] {
+  border-color: #e4bbb5;
+  background: #fffafa;
+}
+
+.quote-row[data-status="negotiable"] {
+  border-color: #e6d3ac;
+}
+
+.row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.row-name-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.row-title {
+  font-weight: 700;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.row-sub {
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.badge[data-status="junk"],
+.badge[data-status="overcap"] {
+  background: var(--danger-bg);
+  color: var(--danger-ink);
+}
+
+.badge[data-status="negotiable"] {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+.badge[data-status="deposit"] {
+  background: var(--deposit-bg);
+  color: var(--deposit-ink);
+}
+
+.badge[data-status="ok"] {
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+}
+
+.row-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.row-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.neg-toggle {
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  font-weight: 600;
+  border: 1px solid var(--line-strong);
+  white-space: nowrap;
+}
+
+.neg-toggle[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+.row-remove {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.row-note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
+.add-item-form {
+  border-top: 1px dashed var(--line-strong);
+  padding-top: 12px;
+}
+
+.add-item-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(105px, 0.7fr) auto auto;
+  gap: 8px;
+  align-items: center;
+}
+
+@media (max-width: 600px) {
+  .add-item-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .add-item-grid input#customLabel {
+    grid-column: 1 / -1;
+  }
+  .add-item-grid .add-yen {
+    grid-column: 1 / -1;
+  }
+}
+
+.add-item-grid input#customLabel {
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  padding: 9px 10px;
+  min-height: 44px;
+}
+
+.add-item-grid select {
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  font-size: 0.88rem;
+  padding: 8px 10px;
+}
+
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 460px) {
+  .metrics-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.metric {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.metric-highlight {
+  background: var(--danger-bg);
+  border-color: #e6c1bc;
+}
+
+.metric-highlight .metric-label,
+.metric-highlight .metric-val {
+  color: var(--danger-ink);
+}
+
+.metric-label {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.metric-val {
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.verdict-summary {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.tone-group {
+  display: inline-flex;
+  background: var(--surface-soft);
+  padding: 3px;
+  border-radius: 10px;
+  gap: 4px;
+}
+
+.tone-btn {
+  min-height: 38px;
+  min-width: auto;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: transparent;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.tone-btn.is-active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.email-note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+}
+
+.email-preview {
+  width: 100%;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--bg);
+  padding: 12px;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  resize: vertical;
+  min-height: 220px;
+}
+
+.primary-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.btn-primary,
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 700;
+  min-height: 48px;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn-secondary {
+  background: #e5e5dc;
+  color: var(--ink);
+}
+
+.icon {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.disclaimer-box {
+  background: var(--surface-soft);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 0.82rem;
+  color: var(--ink-soft);
+  display: grid;
+  gap: 6px;
+}
+
+.disclaimer-box p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.legal-sources {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  opacity: 0.9;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: var(--surface);
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  z-index: 40;
+  pointer-events: none;
+}
+
+.toast[hidden] {
+  display: none;
+}
+
+dialog {
+  color: inherit;
+  width: min(92vw, 31rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+
+dialog::backdrop {
+  background: #262d294d;
+}
+
+dialog form {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+h2 { margin: 0; }
+h3 { margin-bottom: 0.25rem; }
+p { margin-top: 0.25rem; }
+
+.help-section {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.help-section p {
+  margin: 0;
+}
+
+.help-disclaimer {
+  background: var(--surface-soft);
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+}
+
+#offline {
+  display: block;
+  margin-top: 1rem;
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+footer {
+  border-top: 1px solid #d3d3c9;
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  font-size: 0.92rem;
+}
+
+.footer-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+.footer-links a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+footer a,
+summary {
+  color: #345747;
+  cursor: pointer;
+}
+
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+#update[hidden] { display: none; }
+#update {
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #e5e5dc;
+  overflow-wrap: anywhere;
+}
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) {
+  display: block;
+  margin-block: 6px;
+  font-size: 0.94rem;
+}
+
+#versions {
+  margin-block: 1rem;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+#versions summary {
+  display: list-item;
+  margin: 0;
+  padding-block: 12px;
+  min-height: 46px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.94rem; line-height: 1.5; }
+.current-version { font-weight: 600; }
+
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+#pastVersions div {
+  flex: 1 0 6rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#pastVersions time {
+  display: block;
+  font-weight: 400;
+  font-size: 0.85rem;
+}
+#pastVersions a,
+#allVersions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  color: inherit;
+  background: var(--line);
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 12px;
+  min-width: 48px;
+  min-height: 44px;
+  text-align: center;
+  touch-action: manipulation;
+}
+#pastVersions span {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 2 0 max-content;
+  max-width: 100%;
+}
+#pastVersions a {
+  flex: 1 0 auto;
+  min-width: 4rem;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer; }
+#versions [hidden] { display: none; }
+#versions :focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+#pastVersions a:active { opacity: 0.72; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="title-wrap">
+        <strong id="appTitle" data-text="appTitle">Japan Rent Audit</strong>
+        <span class="ver-meta" dir="ltr">
+          <small id="version"></small>
+          <small class="beta-tag">· Beta</small>
+          <small class="byline">by TaiOne</small>
+        </span>
+      </div>
+      <div class="header-controls">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <div id="errorBanner" class="error-banner" role="alert" hidden>
+      <span data-text="errorFallback">Something went wrong locally.</span>
+      <button id="resetAppBtn" type="button" data-text="resetApp">Reset &amp; Reload</button>
+    </div>
+
+    <div class="workspace">
+      <section class="audit-col" aria-label="Quote Input and Itemized Audit">
+        <div class="card rent-card">
+          <div class="card-head">
+            <h1 class="card-title" data-text="rentBasisTitle">Monthly Rent Basis</h1>
+            <div class="card-actions">
+              <button id="sampleBtn" type="button" class="btn-ghost" data-text="loadSample">Sample</button>
+              <button id="clearBtn" type="button" class="btn-ghost" data-text="clear">Clear</button>
+            </div>
+          </div>
+
+          <div id="undoBar" class="undo-bar" role="status" hidden>
+            <span data-text="clearedHint">Cleared quote amounts.</span>
+            <button id="undoBtn" type="button" class="btn-inline" data-text="undo">Undo</button>
+          </div>
+
+          <div class="rent-grid">
+            <label class="field" for="rentInput">
+              <span data-text="monthlyRent">Monthly Rent (家賃)</span>
+              <div class="yen-box">
+                <span class="yen-prefix" aria-hidden="true">¥</span>
+                <input id="rentInput" type="text" inputmode="numeric" autocomplete="off" value="85000">
+              </div>
+            </label>
+            <label class="field" for="mgmtInput">
+              <span data-text="mgmtFee">Mgmt / Common Fee (管理費)</span>
+              <div class="yen-box">
+                <span class="yen-prefix" aria-hidden="true">¥</span>
+                <input id="mgmtInput" type="text" inputmode="numeric" autocomplete="off" value="5000">
+              </div>
+            </label>
+          </div>
+          <p id="capHint" class="cap-hint"></p>
+        </div>
+
+        <div class="card items-card">
+          <div class="card-head">
+            <h2 class="card-title" data-text="quoteItemsTitle">Move-In Quote Items</h2>
+            <span id="itemsMeta" class="items-meta"></span>
+          </div>
+          <div id="quoteList" class="quote-list"></div>
+
+          <form id="addItemForm" class="add-item-form">
+            <div class="add-item-grid">
+              <input id="customLabel" type="text" maxlength="48" data-placeholder="customLabelPlaceholder" placeholder="Custom fee name (e.g. 町内会費)" aria-label="Custom fee name">
+              <div class="yen-box add-yen">
+                <span class="yen-prefix" aria-hidden="true">¥</span>
+                <input id="customAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="Custom fee amount">
+              </div>
+              <select id="customCategory" aria-label="Fee classification">
+                <option value="junk" data-text="catJunk">Likely Junk</option>
+                <option value="negotiable" data-text="catNegotiable">Negotiable</option>
+                <option value="contract" data-text="catContract">Contract / Fixed</option>
+              </select>
+              <button type="submit" class="btn-secondary" data-text="addItem">Add</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section class="result-col" aria-label="Audit Summary and Negotiation Email">
+        <div class="card summary-card">
+          <div class="metrics-grid">
+            <div class="metric">
+              <span class="metric-label" data-text="quoteTotalLabel">Quote Total</span>
+              <output id="totalOut" class="metric-val" dir="ltr">¥0</output>
+            </div>
+            <div class="metric metric-highlight">
+              <span class="metric-label" data-text="savingsLabel">Negotiable / Excess</span>
+              <output id="savingsOut" class="metric-val" dir="ltr">¥0</output>
+            </div>
+            <div class="metric">
+              <span class="metric-label" data-text="targetLabel">Target After Review</span>
+              <output id="targetOut" class="metric-val" dir="ltr">¥0</output>
+            </div>
+          </div>
+          <p id="verdictSummary" class="verdict-summary"></p>
+        </div>
+
+        <div class="card email-card">
+          <div class="card-head">
+            <h2 class="card-title" data-text="emailTitle">Polite Japanese Email</h2>
+            <div class="tone-group" role="group" aria-label="Tone">
+              <button id="toneSoft" type="button" class="tone-btn is-active" aria-pressed="true" data-text="toneSoft">Polite</button>
+              <button id="toneFirm" type="button" class="tone-btn" aria-pressed="false" data-text="toneFirm">Cite Act</button>
+            </div>
+          </div>
+          <p class="email-note" data-text="emailNote"></p>
+          <label class="field prop-field" for="propertyInput">
+            <span data-text="propertyLabel">Property Name (Optional, kept local)</span>
+            <input id="propertyInput" type="text" maxlength="60" data-placeholder="propertyPlaceholder" placeholder="e.g. ○○マンション 203号室">
+          </label>
+          <textarea id="emailPreview" class="email-preview" rows="13" readonly aria-label="Generated Japanese negotiation email"></textarea>
+          <div class="primary-actions">
+            <button id="copyEmailBtn" type="button" class="btn-primary">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span data-text="copyEmail">Copy Japanese Email</span>
+            </button>
+            <button id="shareBtn" type="button" class="btn-secondary">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5 15.4 17.5M15.4 6.5 8.6 10.5"/></svg>
+              <span data-text="shareTool">Share</span>
+            </button>
+          </div>
+        </div>
+
+        <aside class="disclaimer-box">
+          <p data-text="disclaimer"></p>
+          <p class="legal-sources" data-text="legalSources"></p>
+        </aside>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <section class="help-section">
+      <p><strong data-text="helpAuditLead"></strong> <span data-text="helpAuditBody"></span></p>
+      <p><strong data-text="helpEmailLead"></strong> <span data-text="helpEmailBody"></span></p>
+      <p><strong data-text="helpPrivacyLead"></strong> <span data-text="helpPrivacyBody"></span></p>
+      <p class="help-disclaimer"><strong data-text="helpLegalLead"></strong> <span data-text="disclaimer"></span></p>
+      <p class="legal-sources" data-text="legalSources"></p>
+    </section>
+
+    <p data-text="fixedVersion"></p>
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="otherApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">Explore TaiOne’s other apps ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=jp-rent-audit&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+// Class (A) region-locked app (JP): full Japanese (ja) + English (en) UI;
+// unsupported browser locales safely fall back to English.
+const messages = {
+  "en": {
+    "name": "English",
+    "appTitle": "Japan Rent Audit",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "otherApps": "Explore TaiOne’s other apps ↗",
+    "feedback": "Report issue / suggestion / wish",
+    "clear": "Clear",
+    "undo": "Undo",
+    "clearedHint": "Quote amounts cleared.",
+    "loadSample": "Sample",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "rentBasisTitle": "Monthly Rent Basis (Japan)",
+    "monthlyRent": "Monthly Rent (家賃)",
+    "mgmtFee": "Mgmt / Common Fee (管理費)",
+    "capHint": "Brokerage cap (Real Estate Brokerage Act Art. 46): principle 0.55x rent = ¥{half} | max with prior consent 1.1x = ¥{full} (excl. mgmt fee).",
+    "quoteItemsTitle": "Move-In Quote Items",
+    "itemsSummary": "{flagged} flagged · {selected} in email",
+    "customLabelPlaceholder": "Custom fee name (e.g. 町内会費)",
+    "catJunk": "Likely Junk",
+    "catNegotiable": "Negotiable",
+    "catContract": "Contract / Fixed",
+    "addItem": "Add",
+    "quoteTotalLabel": "Quote Total",
+    "savingsLabel": "Negotiable / Excess",
+    "targetLabel": "Target After Review",
+    "verdictNoData": "Enter your move-in quote items or tap Sample to preview a typical Tokyo 1K breakdown.",
+    "verdictClean": "No flagged junk fees or statutory overcharges detected in the entered items.",
+    "verdictFound": "{junk} likely junk / over-cap item(s) and {neg} negotiable item(s) flagged. Estimated review range: ¥{savings}.",
+    "emailTitle": "Polite Japanese Email",
+    "toneSoft": "Polite",
+    "toneFirm": "Cite Act",
+    "emailNote": "Generated in polite Japanese business keigo ready to send to your real estate agent.",
+    "propertyLabel": "Property Name (Optional, kept local)",
+    "propertyPlaceholder": "e.g. Sample Residence 203",
+    "copyEmail": "Copy Japanese Email",
+    "shareTool": "Share",
+    "copiedToast": "Copied Japanese email",
+    "sharedToast": "Link ready to share",
+    "copiedLinkToast": "Tool link copied",
+    "sampleToast": "Loaded sample quote",
+    "addedToast": "Added item",
+    "errorFallback": "Unexpected local error occurred.",
+    "resetApp": "Reset & Reload",
+    "negInclude": "Include",
+    "negIncluded": "Included",
+    "removeItem": "Remove custom item",
+    "statusOvercap": "Over Statutory Cap",
+    "statusJunk": "Junk · Removable",
+    "statusNegotiable": "Negotiable",
+    "statusDeposit": "Refundable Deposit",
+    "statusOk": "Statutory / Standard",
+    "disclaimer": "For local reference only — not formal legal or tax advice. All data stays in your browser with zero uploads. Verify final contract terms in your Important Matters Explanation (重要事項説明書).",
+    "legalSources": "Reference basis: Real Estate Brokerage Act Art. 46 & MLIT Notice (10% tax); MLIT Restoration Guidelines; Civil Code Art. 622-2 (Shikikin).",
+    "helpAuditLead": "1. Check your quote.",
+    "helpAuditBody": "Enter monthly rent and each line item from your Japanese move-in estimate (見積書). Brokerage fees above 0.55x rent (or 1.1x max) and typical agency add-ons like 消毒費 or 24hサポート are flagged automatically.",
+    "helpEmailLead": "2. Generate & copy email.",
+    "helpEmailBody": "Toggle which items to question, pick Polite or Cite Act tone, and tap Copy Japanese Email. Everything is formatted in natural business Japanese.",
+    "helpPrivacyLead": "3. Local-only privacy.",
+    "helpPrivacyBody": "Your quote amounts and property name never leave your device. Use Download offline HTML (Ctrl+S / ⌘S) to keep a permanent standalone copy.",
+    "helpLegalLead": "Disclaimer:",
+    "item_brokerage_name": "Brokerage Fee",
+    "item_brokerage_sub": "仲介手数料",
+    "item_disinfection_name": "Disinfection / Antibacterial",
+    "item_disinfection_sub": "室内消毒・抗菌費",
+    "item_support24_name": "24h Support Service",
+    "item_support24_sub": "24時間サポート費",
+    "item_admin_name": "Admin / Document / Extinguisher",
+    "item_admin_sub": "事務手数料・消火器等",
+    "item_key_exchange_name": "Key / Lock Replacement",
+    "item_key_exchange_sub": "鍵交換費用",
+    "item_fire_insurance_name": "Fire / Tenant Insurance",
+    "item_fire_insurance_sub": "火災保険料",
+    "item_reikin_name": "Key Money",
+    "item_reikin_sub": "礼金",
+    "item_shikikin_name": "Security Deposit",
+    "item_shikikin_sub": "敷金",
+    "item_guarantor_name": "Guarantor Initial Fee",
+    "item_guarantor_sub": "家賃保証初回保証料",
+    "item_cleaning_name": "Cleaning Fee (Upfront)",
+    "item_cleaning_sub": "ハウスクリーニング費",
+    "item_advance_rent_name": "Advance / Prorated Rent",
+    "item_advance_rent_sub": "前家賃・日割り家賃",
+    "note_zero": "Not charged (¥0).",
+    "note_brokerage_overcap": "Exceeds the statutory ceiling of 1.1x rent (¥{full}). Management fee cannot be included.",
+    "note_brokerage_mgmt": "Looks calculated on (rent + mgmt fee). Statutory cap applies to rent only (¥{half} principle / ¥{full} max).",
+    "note_brokerage_consent": "Above 0.55x principle (¥{half}). Charging up to ¥{full} requires tenant's prior consent under Brokerage Act.",
+    "note_brokerage_ok": "Within the statutory 0.55x rent principle (¥{half}).",
+    "note_disinfection": "Classic optional agency add-on; routinely removable upon polite request.",
+    "note_support24": "Optional agency service; often overlaps with fire insurance or building hotline.",
+    "note_admin": "Brokers cannot charge extra document/admin fees above the brokerage cap; request removal or breakdown.",
+    "note_key_exchange": "MLIT guidelines treat turnover lock replacement as landlord duty unless specially agreed; negotiable.",
+    "note_fire_high": "Agency plan looks high (>¥15,000). Tenants can usually arrange an equivalent own policy (~¥8,000–10,000/2yr).",
+    "note_fire_ok": "Reasonable range; you may still ask if an independent insurance policy is permitted.",
+    "note_reikin_high": "Exceeds 1 month rent; high non-refundable gift, worth requesting reduction.",
+    "note_reikin_ok": "Customary non-refundable gift to landlord; negotiable depending on market demand.",
+    "note_shikikin_high": "Over 2 months rent; check refund terms and any non-refundable deduction (敷引).",
+    "note_shikikin_ok": "Refundable security deposit (Civil Code Art. 622-2); normal wear & tear is landlord's duty.",
+    "note_guarantor_high": "Above 60% of monthly rent+mgmt (¥{base}); check if a 30–50% plan is available.",
+    "note_guarantor_ok": "Standard guarantor company initial fee range (typically 30–50% of monthly total).",
+    "note_cleaning_high": "High upfront cleaning charge; verify special clause (特約) and 1R/1K market rate (~¥35,000–45,000).",
+    "note_cleaning_ok": "Special-clause cleaning fee; check if move-out settlement is possible.",
+    "note_advance_rent": "Actual rent prepayment (prorated days + next month).",
+    "note_custom_junk": "Marked as removable add-on; request deletion or written necessity.",
+    "note_custom_negotiable": "Marked as negotiable; inquire about reduction or removal.",
+    "note_custom_contract": "Marked as standard contract/statutory cost."
+  },
+  "ja": {
+    "name": "日本語",
+    "appTitle": "賃貸初期費用監査機",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "otherApps": "TaiOne の他のアプリを見る ↗",
+    "feedback": "不具合報告・ご提案・リクエスト",
+    "clear": "クリア",
+    "undo": "元に戻す",
+    "clearedHint": "見積金額をクリアしました。",
+    "loadSample": "サンプル",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新版です。",
+    "updated": "新版を保存しました。次回起動時に反映されます。",
+    "updateFailed": "更新に失敗しました。通信状況を確認してください。",
+    "rentBasisTitle": "月額賃料の基準（日本国内賃貸）",
+    "monthlyRent": "家賃（月額）",
+    "mgmtFee": "管理費・共益費",
+    "capHint": "宅建業法第46条の報酬上限目安：原則 0.55ヶ月分 = ¥{half} ／ 事前承諾あり上限 1.1ヶ月分 = ¥{full}（管理費は基準外）",
+    "quoteItemsTitle": "初期費用見積りの明細",
+    "itemsSummary": "要注意 {flagged}件 · 交渉文に {selected}件選択",
+    "customLabelPlaceholder": "追加項目名（例：町内会費・口座手数料）",
+    "catJunk": "不要・付帯疑い",
+    "catNegotiable": "交渉・確認可",
+    "catContract": "法定・実費",
+    "addItem": "追加",
+    "quoteTotalLabel": "見積合計",
+    "savingsLabel": "見直し・交渉目安",
+    "targetLabel": "交渉後の目標目安",
+    "verdictNoData": "見積書の金額を入力するか、「サンプル」を押して東京1Kの典型例を試算できます。",
+    "verdictClean": "入力された項目には明確な不要付帯や法定上限超過は見当たりません。",
+    "verdictFound": "不要・上限超過の疑い {junk}件、交渉・確認可能 {neg}件を検出しました（見直し目安：¥{savings}）。",
+    "emailTitle": "丁寧な交渉メール生成",
+    "toneSoft": "丁寧・相談",
+    "toneFirm": "法規根拠を明記",
+    "emailNote": "そのまま不動産会社へ送れる丁寧なビジネス敬語で自動作成します。",
+    "propertyLabel": "物件名（任意・端末内のみ保存）",
+    "propertyPlaceholder": "例：○○マンション 203号室",
+    "copyEmail": "メール文をコピー",
+    "shareTool": "共有",
+    "copiedToast": "メール文をコピーしました",
+    "sharedToast": "共有しました",
+    "copiedLinkToast": "ツールURLをコピーしました",
+    "sampleToast": "サンプル見積りを読み込みました",
+    "addedToast": "明細を追加しました",
+    "errorFallback": "端末内の処理で予期しないエラーが発生しました。",
+    "resetApp": "初期化して再読み込み",
+    "negInclude": "交渉に入れる",
+    "negIncluded": "交渉対象",
+    "removeItem": "追加項目を削除",
+    "statusOvercap": "法定上限超過",
+    "statusJunk": "削除交渉推奨",
+    "statusNegotiable": "交渉・確認可",
+    "statusDeposit": "預り金（精算）",
+    "statusOk": "法定・標準内",
+    "disclaimer": "※ 本ツールの判定・文面は一般的な法令・ガイドラインに基づく本機内での参考試算であり、正式な法律・税務・契約上の助言ではありません。最終条件は重要事項説明書等でご確認ください。",
+    "legalSources": "参考根拠：宅地建物取引業法 第46条・国土交通省告示（消費税10%基準）／国土交通省「原状回復をめぐるトラブルとガイドライン」／民法 第622条の2（敷金）",
+    "helpAuditLead": "1. 見積明細をチェック：",
+    "helpAuditBody": "家賃と見積書（初期費用明細）の各項目を入力します。仲介手数料の原則0.55ヶ月・上限1.1ヶ月判定や、消毒費・24時間サポートなどの付帯費用を自動分類します。",
+    "helpEmailLead": "2. 交渉メールをコピー：",
+    "helpEmailBody": "確認したい項目の「交渉対象」を選び、文調（丁寧・相談／法規根拠）を選んで「メール文をコピー」を押すだけです。",
+    "helpPrivacyLead": "3. 完全ローカル・送信ゼロ：",
+    "helpPrivacyBody": "入力金額や物件名が外部サーバーへ送信されることはありません。「オフライン版 HTML を保存」（Ctrl+S / ⌘S）で手元に単体保存できます。",
+    "helpLegalLead": "免責事項：",
+    "item_brokerage_name": "仲介手数料",
+    "item_brokerage_sub": "宅建業法上限規制あり",
+    "item_disinfection_name": "室内消毒・抗菌施工費",
+    "item_disinfection_sub": "任意の付帯オプション",
+    "item_support24_name": "24時間安心サポート",
+    "item_support24_sub": "任意付帯・重複注意",
+    "item_admin_name": "事務手数料・書類作成費・消火器",
+    "item_admin_sub": "二重請求に注意",
+    "item_key_exchange_name": "鍵交換費用",
+    "item_key_exchange_sub": "原則貸主負担の判例あり",
+    "item_fire_insurance_name": "火災保険料",
+    "item_fire_insurance_sub": "個人加入の相談余地あり",
+    "item_reikin_name": "礼金",
+    "item_reikin_sub": "慣習費用・交渉可",
+    "item_shikikin_name": "敷金",
+    "item_shikikin_sub": "退去時精算の預り金",
+    "item_guarantor_name": "保証会社初回保証料",
+    "item_guarantor_sub": "料率・プラン確認",
+    "item_cleaning_name": "ハウスクリーニング費（契約時）",
+    "item_cleaning_sub": "特約条件・相場確認",
+    "item_advance_rent_name": "前家賃・日割り家賃",
+    "item_advance_rent_sub": "契約期間の実費賃料",
+    "note_zero": "請求なし（¥0）",
+    "note_brokerage_overcap": "宅建業法の法定上限（家賃1.1ヶ月分＝¥{full}）を超過しています。管理費は計算基準に含められません。",
+    "note_brokerage_mgmt": "「家賃＋管理費」を基準に計算されている可能性があります。法令上の上限基準は家賃のみ（原則¥{half}／最大¥{full}）です。",
+    "note_brokerage_consent": "原則の0.55ヶ月分（¥{half}）を上回っています。1.1ヶ月分（¥{full}）まで請求するには入居前の明確な承諾が必要です。",
+    "note_brokerage_ok": "宅建業法の原則上限（家賃0.55ヶ月分＝¥{half}）以下です。",
+    "note_disinfection": "仲介会社の任意オプションであるケースが大半です。丁寧な依頼で外せる可能性が高い項目です。",
+    "note_support24": "任意付帯の場合が多く、火災保険の緊急駆けつけや管理会社窓口と重複しがちです。",
+    "note_admin": "媒介報酬上限とは別に書類作成費・事務手数料を請求することは原則認められません。根拠確認・削除相談を推奨します。",
+    "note_key_exchange": "国交省ガイドライン上、入居者入れ替わり時の防犯用鍵交換は原則貸主負担とされます（特約除く・交渉可）。",
+    "note_fire_high": "仲介会社指定プランは割高な傾向があります（¥15,000超）。同等補償の個人加入（2年8,000〜10,000円程度）を相談可能です。",
+    "note_fire_ok": "一般的な保険料水準です。必要に応じ個人加入の可否も確認できます。",
+    "note_reikin_high": "家賃1ヶ月分を超える礼金です。減額交渉の優先度が高い項目です。",
+    "note_reikin_ok": "貸主への慣習的な謝礼です。物件の競争状況により減額相談の余地があります。",
+    "note_shikikin_high": "家賃2ヶ月分を超える敷金です。減額相談や「敷引・償却」特約の有無をご確認ください。",
+    "note_shikikin_ok": "退去時に精算される預り金です（民法第622条の2）。経年劣化・通常損耗の修繕は貸主負担が原則です。",
+    "note_guarantor_high": "月額賃料等合計（¥{base}）の60%超と高めです。料率の低い保証プランがないか確認をおすすめします。",
+    "note_guarantor_ok": "一般的な初回保証料（月額の30〜50%程度）の範囲内です。",
+    "note_cleaning_high": "単身向けとしては高額寄りです。特約の妥当性や退去時実費精算への変更を相談できます。",
+    "note_cleaning_ok": "契約特約に基づく前払いクリーニング費です。妥当性と重複請求の有無をご確認ください。",
+    "note_advance_rent": "入居月日割り・翌月分などの実費前払い賃料です。",
+    "note_custom_junk": "不要・付帯の可能性がある項目として分類中。削除可否の確認を推奨します。",
+    "note_custom_negotiable": "交渉・確認可能な項目として分類中。減額や根拠の確認が可能です。",
+    "note_custom_contract": "法定・契約上の実費項目として計上されています。"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base] = String(tag).toLowerCase().replaceAll('_', '-').split('-');
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+(() => {
+  const el = id => document.getElementById(id);
+  const langKey = 'jp-rent-audit.language';
+  const stateKey = 'jp-rent-audit.state.v1';
+  const language = el('language');
+  const dialog = document.querySelector('dialog');
+  const fmtYen = n => '¥' + Math.max(0, Math.round(Number(n) || 0)).toLocaleString('en-US');
+
+  function formatTemplate(str, vars = {}) {
+    return String(str || '').replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : ''));
+  }
+
+  function parseYen(raw) {
+    const normalized = String(raw ?? '')
+      .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+      .replace(/[^\d]/g, '');
+    if (!normalized) return 0;
+    const num = Number(normalized);
+    if (!Number.isFinite(num)) return 0;
+    return Math.min(99999999, Math.max(0, Math.round(num)));
+  }
+
+  const SAMPLE_PRESET = () => ({
+    schemaVersion: 1,
+    rent: 85000,
+    mgmt: 5000,
+    property: '',
+    tone: 'soft',
+    items: [
+      { id: 'brokerage', amount: 93500, negotiate: true },
+      { id: 'disinfection', amount: 22000, negotiate: true },
+      { id: 'support24', amount: 16500, negotiate: true },
+      { id: 'key_exchange', amount: 22000, negotiate: true },
+      { id: 'fire_insurance', amount: 22000, negotiate: true },
+      { id: 'admin', amount: 11000, negotiate: true },
+      { id: 'reikin', amount: 85000, negotiate: false },
+      { id: 'shikikin', amount: 85000, negotiate: false },
+      { id: 'guarantor', amount: 45000, negotiate: false },
+      { id: 'cleaning', amount: 38500, negotiate: false },
+      { id: 'advance_rent', amount: 90000, negotiate: false }
+    ]
+  });
+
+  const DEFAULT_IDS = [
+    'brokerage', 'disinfection', 'support24', 'admin', 'key_exchange',
+    'fire_insurance', 'reikin', 'shikikin', 'guarantor', 'cleaning', 'advance_rent'
+  ];
+
+  function normalizeState(raw) {
+    const base = SAMPLE_PRESET();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+    const rent = Number.isFinite(Number(raw.rent)) ? Math.min(99999999, Math.max(0, Math.round(Number(raw.rent)))) : base.rent;
+    const mgmt = Number.isFinite(Number(raw.mgmt)) ? Math.min(99999999, Math.max(0, Math.round(Number(raw.mgmt)))) : base.mgmt;
+    const property = typeof raw.property === 'string' ? raw.property.slice(0, 60) : '';
+    const tone = raw.tone === 'firm' ? 'firm' : 'soft';
+    const rawItems = Array.isArray(raw.items) ? raw.items : [];
+    const byId = new Map();
+    const customs = [];
+    for (const entry of rawItems) {
+      if (!entry || typeof entry !== 'object') continue;
+      const amount = Math.min(99999999, Math.max(0, Math.round(Number(entry.amount) || 0)));
+      const negotiate = Boolean(entry.negotiate);
+      if (typeof entry.id === 'string' && DEFAULT_IDS.includes(entry.id) && !byId.has(entry.id)) {
+        byId.set(entry.id, { id: entry.id, amount, negotiate });
+      } else if (typeof entry.id === 'string' && entry.id.startsWith('custom_') && typeof entry.label === 'string' && entry.label.trim()) {
+        const customType = ['junk', 'negotiable', 'contract'].includes(entry.customType) ? entry.customType : 'negotiable';
+        customs.push({
+          id: entry.id.slice(0, 40),
+          custom: true,
+          label: entry.label.trim().slice(0, 48),
+          customType,
+          amount,
+          negotiate
+        });
+      }
+    }
+    const items = [];
+    for (const def of base.items) {
+      items.push(byId.get(def.id) || { id: def.id, amount: 0, negotiate: false });
+    }
+    for (const c of customs.slice(0, 20)) items.push(c);
+    return { schemaVersion: 1, rent, mgmt, property, tone, items };
+  }
+
+  function loadState() {
+    try {
+      const saved = localStorage.getItem(stateKey);
+      if (!saved) return SAMPLE_PRESET();
+      return normalizeState(JSON.parse(saved));
+    } catch {
+      return SAMPLE_PRESET();
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(stateKey, JSON.stringify(state));
+    } catch {}
+  }
+
+  let state = loadState();
+  let undoSnapshot = null;
+  let undoTimer = null;
+  let toastTimer = null;
+
+  // Global error escape hatch
+  const errorBanner = el('errorBanner');
+  function showFatalError() {
+    if (errorBanner) errorBanner.hidden = false;
+  }
+  window.addEventListener('error', showFatalError);
+  window.addEventListener('unhandledrejection', showFatalError);
+  if (el('resetAppBtn')) {
+    el('resetAppBtn').onclick = () => {
+      try { localStorage.removeItem(stateKey); } catch {}
+      state = SAMPLE_PRESET();
+      if (el('rentInput')) el('rentInput').value = String(state.rent);
+      if (el('mgmtInput')) el('mgmtInput').value = String(state.mgmt);
+      if (el('propertyInput')) el('propertyInput').value = state.property;
+      syncToneButtons();
+      renderAll();
+      if (errorBanner) errorBanner.hidden = true;
+    };
+  }
+
+  function currentLang() {
+    return document.documentElement.lang === 'ja' ? 'ja' : 'en';
+  }
+
+  function dict() {
+    return messages[currentLang()] || messages.en;
+  }
+
+  function showToast(text) {
+    const toast = el('toast');
+    if (!toast) return;
+    toast.textContent = text;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 1800);
+  }
+
+  // Audit classification engine
+  function auditItem(item, rent, mgmt, t) {
+    const amount = item.amount || 0;
+    if (amount <= 0) {
+      return { status: 'ok', savings: 0, note: t.note_zero };
+    }
+
+    if (item.custom) {
+      if (item.customType === 'junk') return { status: 'junk', savings: amount, note: t.note_custom_junk };
+      if (item.customType === 'negotiable') return { status: 'negotiable', savings: amount, note: t.note_custom_negotiable };
+      return { status: 'ok', savings: 0, note: t.note_custom_contract };
+    }
+
+    const halfCap = Math.round(rent * 0.55);
+    const fullCap = Math.round(rent * 1.1);
+    const baseTotal = rent + mgmt;
+
+    switch (item.id) {
+      case 'brokerage': {
+        if (rent > 0 && amount > fullCap) {
+          const mgmtFull = Math.round(baseTotal * 1.1);
+          const nearMgmt = mgmt > 0 && Math.abs(amount - mgmtFull) <= 100;
+          return {
+            status: 'overcap',
+            savings: Math.max(0, amount - halfCap),
+            note: nearMgmt
+              ? formatTemplate(t.note_brokerage_mgmt, { half: fmtYen(halfCap).slice(1), full: fmtYen(fullCap).slice(1) })
+              : formatTemplate(t.note_brokerage_overcap, { full: fmtYen(fullCap).slice(1) })
+          };
+        }
+        if (rent > 0 && amount > halfCap) {
+          const mgmtHalf = Math.round(baseTotal * 0.55);
+          const nearMgmtHalf = mgmt > 0 && Math.abs(amount - mgmtHalf) <= 100;
+          return {
+            status: 'negotiable',
+            savings: Math.max(0, amount - halfCap),
+            note: nearMgmtHalf
+              ? formatTemplate(t.note_brokerage_mgmt, { half: fmtYen(halfCap).slice(1), full: fmtYen(fullCap).slice(1) })
+              : formatTemplate(t.note_brokerage_consent, { half: fmtYen(halfCap).slice(1), full: fmtYen(fullCap).slice(1) })
+          };
+        }
+        return {
+          status: 'ok',
+          savings: 0,
+          note: formatTemplate(t.note_brokerage_ok, { half: fmtYen(halfCap).slice(1) })
+        };
+      }
+      case 'disinfection':
+        return { status: 'junk', savings: amount, note: t.note_disinfection };
+      case 'support24':
+        return { status: 'junk', savings: amount, note: t.note_support24 };
+      case 'admin':
+        return { status: 'junk', savings: amount, note: t.note_admin };
+      case 'key_exchange':
+        return { status: 'negotiable', savings: amount, note: t.note_key_exchange };
+      case 'fire_insurance':
+        if (amount > 15000) {
+          return { status: 'negotiable', savings: Math.max(0, amount - 10000), note: t.note_fire_high };
+        }
+        return { status: 'ok', savings: 0, note: t.note_fire_ok };
+      case 'reikin':
+        if (rent > 0 && amount > rent) {
+          return { status: 'negotiable', savings: amount - rent, note: t.note_reikin_high };
+        }
+        return { status: 'negotiable', savings: amount, note: t.note_reikin_ok };
+      case 'shikikin':
+        if (rent > 0 && amount > rent * 2) {
+          return { status: 'negotiable', savings: amount - rent, note: t.note_shikikin_high };
+        }
+        return { status: 'deposit', savings: 0, note: t.note_shikikin_ok };
+      case 'guarantor':
+        if (baseTotal > 0 && amount > Math.round(baseTotal * 0.6)) {
+          return {
+            status: 'negotiable',
+            savings: Math.max(0, amount - Math.round(baseTotal * 0.5)),
+            note: formatTemplate(t.note_guarantor_high, { base: fmtYen(baseTotal).slice(1) })
+          };
+        }
+        return { status: 'ok', savings: 0, note: t.note_guarantor_ok };
+      case 'cleaning':
+        if (amount > 50000) {
+          return { status: 'negotiable', savings: Math.max(0, amount - 38500), note: t.note_cleaning_high };
+        }
+        return { status: 'negotiable', savings: 0, note: t.note_cleaning_ok };
+      case 'advance_rent':
+      default:
+        return { status: 'ok', savings: 0, note: t.note_advance_rent };
+    }
+  }
+
+  function statusLabel(status, t) {
+    switch (status) {
+      case 'overcap': return t.statusOvercap;
+      case 'junk': return t.statusJunk;
+      case 'negotiable': return t.statusNegotiable;
+      case 'deposit': return t.statusDeposit;
+      default: return t.statusOk;
+    }
+  }
+
+  function itemDisplayName(item, t) {
+    if (item.custom) return { name: item.label, sub: t['cat' + item.customType[0].toUpperCase() + item.customType.slice(1)] };
+    return {
+      name: t['item_' + item.id + '_name'] || item.id,
+      sub: t['item_' + item.id + '_sub'] || ''
+    };
+  }
+
+  function itemJapaneseName(item) {
+    if (item.custom) return item.label;
+    return messages.ja['item_' + item.id + '_name'] || item.id;
+  }
+
+  // Always generates polite Japanese business keigo email
+  function buildJapaneseEmail(audited) {
+    const prop = state.property.trim();
+    const subjectLine = prop
+      ? `件名：${prop} 初期費用お見積りのご相談について`
+      : '件名：賃貸物件の初期費用お見積りのご相談について';
+    const propClause = prop ? `「${prop}」の` : '候補物件の';
+    const firm = state.tone === 'firm';
+    const halfCap = Math.round(state.rent * 0.55);
+    const fullCap = Math.round(state.rent * 1.1);
+
+    const selected = audited.filter(x => x.item.negotiate && x.item.amount > 0);
+    const lines = [
+      subjectLine,
+      '',
+      'ご担当者様',
+      '',
+      'お世話になっております。',
+      `${propClause}入居を検討しており、先日いただいた初期費用のお見積りを拝見いたしました。`,
+      'ぜひ前向きに申し込みを進めたく、契約前に下記の項目についてご確認・ご相談させていただきたく存じます。',
+      ''
+    ];
+
+    if (!selected.length) {
+      lines.push(
+        '・お見積り各項目および契約特約の内容について、申込前に最終確認をさせていただけますでしょうか。',
+        ''
+      );
+    } else {
+      for (const { item, result } of selected) {
+        const name = itemJapaneseName(item);
+        const amt = fmtYen(item.amount);
+        if (item.id === 'brokerage') {
+          if (firm) {
+            if (result.status === 'overcap') {
+              lines.push(`・${name}（現在 ${amt}）：宅地建物取引業法第46条の上限（家賃1.1ヶ月分＝${fmtYen(fullCap)}、管理費除く）を超えておりますため、原則の0.55ヶ月分（${fmtYen(halfCap)}）への修正をお願いいたします。`);
+            } else {
+              lines.push(`・${name}（現在 ${amt}）：宅地建物取引業法第46条および国交省告示の原則（家賃0.55ヶ月分＝${fmtYen(halfCap)}、管理費除く）に準じた金額へご調整いただくことは可能でしょうか。`);
+            }
+          } else {
+            lines.push(`・${name}（現在 ${amt}）：家賃0.5ヶ月分＋税（${fmtYen(halfCap)}）でのご対応をご相談できますでしょうか。`);
+          }
+        } else if (item.id === 'disinfection' || item.id === 'support24' || item.id === 'admin' || item.customType === 'junk') {
+          if (firm && item.id === 'admin') {
+            lines.push(`・${name}（現在 ${amt}）：仲介手数料とは別の事務手数料等の法的根拠を確認したく、任意付帯であれば外していただくことは可能でしょうか。`);
+          } else {
+            lines.push(`・${name}（現在 ${amt}）：任意の付帯オプションであれば、今回は外していただくことは可能でしょうか。`);
+          }
+        } else if (item.id === 'key_exchange') {
+          if (firm) {
+            lines.push(`・${name}（現在 ${amt}）：国交省ガイドライン上、入替時の交換は原則貸主様ご負担とされる例もあるため、ご負担区分のご相談または任意選択が可能かお伺いできますでしょうか。`);
+          } else {
+            lines.push(`・${name}（現在 ${amt}）：オーナー様側でのご負担または任意で外すことは可能でしょうか。`);
+          }
+        } else if (item.id === 'fire_insurance') {
+          lines.push(`・${name}（現在 ${amt}）：同等補償内容の火災保険へ個人で加入する形（または安価なプランへの変更）をご相談できますでしょうか。`);
+        } else if (item.id === 'reikin') {
+          lines.push(`・${name}（現在 ${amt}）：長期入居を希望しており、減額または礼金なしでのご相談は可能でしょうか。`);
+        } else if (item.id === 'guarantor') {
+          lines.push(`・${name}（現在 ${amt}）：初回保証料率の低いプランが選択可能かご確認いただけますでしょうか。`);
+        } else {
+          lines.push(`・${name}（現在 ${amt}）：条件や減額・見直しの余地があるかご相談させていただけますでしょうか。`);
+        }
+      }
+      lines.push('');
+    }
+
+    lines.push(
+      'お忙しいところ恐縮ですが、上記につきましてご確認のうえご返信いただけますと幸いです。',
+      '何卒よろしくお願いいたします。'
+    );
+    return lines.join('\n');
+  }
+
+  function renderAll() {
+    const t = dict();
+    const list = el('quoteList');
+    const audited = state.items.map(item => ({ item, result: auditItem(item, state.rent, state.mgmt, t) }));
+
+    // Cap hint
+    const halfCap = Math.round(state.rent * 0.55);
+    const fullCap = Math.round(state.rent * 1.1);
+    el('capHint').textContent = formatTemplate(t.capHint, {
+      half: fmtYen(halfCap).slice(1),
+      full: fmtYen(fullCap).slice(1)
+    });
+
+    // Render item rows
+    const activeFocusedId = document.activeElement?.dataset?.itemInput || null;
+    list.replaceChildren();
+    let junkCount = 0;
+    let negCount = 0;
+    let selectedCount = 0;
+    let total = 0;
+    let potentialSavings = 0;
+    let flaggedSavings = 0;
+
+    for (const { item, result } of audited) {
+      total += item.amount;
+      if (result.status === 'junk' || result.status === 'overcap') {
+        junkCount++;
+        flaggedSavings += result.savings;
+      } else if (result.status === 'negotiable' && item.amount > 0) {
+        negCount++;
+        flaggedSavings += result.savings;
+      }
+      if (item.negotiate && item.amount > 0) {
+        selectedCount++;
+        potentialSavings += result.savings > 0 ? result.savings : item.amount;
+      }
+
+      const row = document.createElement('div');
+      row.className = 'quote-row';
+      row.dataset.status = result.status;
+
+      const top = document.createElement('div');
+      top.className = 'row-top';
+      const nameWrap = document.createElement('div');
+      nameWrap.className = 'row-name-wrap';
+      const { name, sub } = itemDisplayName(item, t);
+      const titleEl = document.createElement('span');
+      titleEl.className = 'row-title';
+      titleEl.textContent = name;
+      nameWrap.append(titleEl);
+      if (sub) {
+        const subEl = document.createElement('span');
+        subEl.className = 'row-sub';
+        subEl.textContent = sub;
+        nameWrap.append(subEl);
+      }
+
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.dataset.status = result.status;
+      badge.textContent = statusLabel(result.status, t);
+      top.append(nameWrap, badge);
+
+      const controls = document.createElement('div');
+      controls.className = 'row-controls';
+      const yenBox = document.createElement('div');
+      yenBox.className = 'yen-box';
+      const prefix = document.createElement('span');
+      prefix.className = 'yen-prefix';
+      prefix.setAttribute('aria-hidden', 'true');
+      prefix.textContent = '¥';
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.inputMode = 'numeric';
+      input.autocomplete = 'off';
+      input.value = String(item.amount || 0);
+      input.setAttribute('aria-label', name);
+      input.dataset.itemInput = item.id;
+      input.oninput = () => {
+        const val = parseYen(input.value);
+        item.amount = val;
+        if (val > 0 && (item.id === 'disinfection' || item.id === 'support24' || item.id === 'admin' || item.customType === 'junk')) {
+          item.negotiate = true;
+        }
+        saveState();
+        updateTotalsAndNotes(row, item);
+      };
+      input.onblur = () => {
+        input.value = String(item.amount || 0);
+      };
+      yenBox.append(prefix, input);
+
+      const right = document.createElement('div');
+      right.className = 'row-right';
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'neg-toggle';
+      toggle.setAttribute('aria-pressed', item.negotiate ? 'true' : 'false');
+      toggle.textContent = item.negotiate ? t.negIncluded : t.negInclude;
+      toggle.onclick = () => {
+        item.negotiate = !item.negotiate;
+        saveState();
+        renderAll();
+      };
+      right.append(toggle);
+
+      if (item.custom) {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'row-remove';
+        remove.setAttribute('aria-label', t.removeItem + ' ' + name);
+        remove.textContent = '×';
+        remove.onclick = () => {
+          state.items = state.items.filter(x => x.id !== item.id);
+          saveState();
+          renderAll();
+        };
+        right.append(remove);
+      }
+
+      controls.append(yenBox, right);
+
+      const note = document.createElement('p');
+      note.className = 'row-note';
+      note.textContent = result.note;
+
+      row.append(top, controls, note);
+      list.append(row);
+    }
+
+    if (activeFocusedId) {
+      const target = list.querySelector(`input[data-item-input="${activeFocusedId}"]`);
+      if (target) target.focus({ preventScroll: true });
+    }
+
+    updateSummaryOutputs(audited, total, potentialSavings, flaggedSavings, junkCount, negCount, selectedCount);
+  }
+
+  function updateTotalsAndNotes(changedRow, changedItem) {
+    const t = dict();
+    const audited = state.items.map(item => ({ item, result: auditItem(item, state.rent, state.mgmt, t) }));
+    const found = audited.find(x => x.item.id === changedItem.id);
+    if (changedRow && found) {
+      changedRow.dataset.status = found.result.status;
+      const badge = changedRow.querySelector('.badge');
+      if (badge) {
+        badge.dataset.status = found.result.status;
+        badge.textContent = statusLabel(found.result.status, t);
+      }
+      const note = changedRow.querySelector('.row-note');
+      if (note) note.textContent = found.result.note;
+      const toggle = changedRow.querySelector('.neg-toggle');
+      if (toggle) {
+        toggle.setAttribute('aria-pressed', found.item.negotiate ? 'true' : 'false');
+        toggle.textContent = found.item.negotiate ? t.negIncluded : t.negInclude;
+      }
+    }
+    let junkCount = 0, negCount = 0, selectedCount = 0, total = 0, potentialSavings = 0, flaggedSavings = 0;
+    for (const { item, result } of audited) {
+      total += item.amount;
+      if (result.status === 'junk' || result.status === 'overcap') {
+        junkCount++;
+        flaggedSavings += result.savings;
+      } else if (result.status === 'negotiable' && item.amount > 0) {
+        negCount++;
+        flaggedSavings += result.savings;
+      }
+      if (item.negotiate && item.amount > 0) {
+        selectedCount++;
+        potentialSavings += result.savings > 0 ? result.savings : item.amount;
+      }
+    }
+    updateSummaryOutputs(audited, total, potentialSavings, flaggedSavings, junkCount, negCount, selectedCount);
+  }
+
+  function updateSummaryOutputs(audited, total, potentialSavings, flaggedSavings, junkCount, negCount, selectedCount) {
+    const t = dict();
+    const displaySavings = Math.min(total, selectedCount > 0 ? potentialSavings : flaggedSavings);
+    const target = Math.max(0, total - displaySavings);
+    el('totalOut').textContent = fmtYen(total);
+    el('savingsOut').textContent = fmtYen(displaySavings);
+    el('targetOut').textContent = fmtYen(target);
+    el('itemsMeta').textContent = formatTemplate(t.itemsSummary, {
+      flagged: junkCount + negCount,
+      selected: selectedCount
+    });
+
+    if (total === 0) {
+      el('verdictSummary').textContent = t.verdictNoData;
+    } else if (junkCount === 0 && negCount === 0) {
+      el('verdictSummary').textContent = t.verdictClean;
+    } else {
+      el('verdictSummary').textContent = formatTemplate(t.verdictFound, {
+        junk: junkCount,
+        neg: negCount,
+        savings: fmtYen(flaggedSavings).slice(1)
+      });
+    }
+
+    el('emailPreview').value = buildJapaneseEmail(audited);
+  }
+
+  // Language switching (Class A: ja + en)
+  let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+  try { choice ||= matchLanguage(localStorage.getItem(langKey)); } catch {}
+  el('version').textContent = RELEASE;
+  language.add(new Option('', 'auto'));
+  for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+
+  function translate() {
+    const code = choice || detectLanguage(navigator.languages, navigator.language);
+    const t = messages[code] || messages.en;
+    document.documentElement.lang = code;
+    document.documentElement.dir = 'ltr';
+    document.title = t.appTitle;
+    language.options[0].textContent = t.auto;
+    language.value = choice || 'auto';
+    for (const id of ['language', 'help', 'close']) el(id).setAttribute('aria-label', t[id]);
+    for (const node of document.querySelectorAll('[data-text]')) {
+      const key = node.dataset.text;
+      if (t[key] !== undefined) node.textContent = t[key];
+    }
+    for (const node of document.querySelectorAll('[data-placeholder]')) {
+      const key = node.dataset.placeholder;
+      if (t[key] !== undefined) node.setAttribute('placeholder', t[key]);
+    }
+    const fb = el('feedback');
+    if (fb) {
+      const ver = typeof RELEASE === 'string' ? RELEASE : '';
+      const params = new URLSearchParams({ app: 'jp-rent-audit', v: ver, lang: code });
+      fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+    }
+    renderAll();
+  }
+
+  language.onchange = () => {
+    choice = matchLanguage(language.value);
+    try {
+      if (choice) localStorage.setItem(langKey, choice);
+      else localStorage.removeItem(langKey);
+    } catch {}
+    if (location.protocol !== 'file:') {
+      const url = new URL(location.href);
+      url.searchParams.delete('lang');
+      history.replaceState(null, '', url);
+    }
+    translate();
+  };
+  window.addEventListener('languagechange', () => { if (!choice) translate(); });
+
+  // Wire controls
+  const rentInput = el('rentInput');
+  const mgmtInput = el('mgmtInput');
+  const propertyInput = el('propertyInput');
+  rentInput.value = String(state.rent);
+  mgmtInput.value = String(state.mgmt);
+  propertyInput.value = state.property;
+
+  rentInput.oninput = () => {
+    state.rent = parseYen(rentInput.value);
+    saveState();
+    renderAll();
+  };
+  rentInput.onblur = () => { rentInput.value = String(state.rent); };
+
+  mgmtInput.oninput = () => {
+    state.mgmt = parseYen(mgmtInput.value);
+    saveState();
+    renderAll();
+  };
+  mgmtInput.onblur = () => { mgmtInput.value = String(state.mgmt); };
+
+  propertyInput.oninput = () => {
+    state.property = propertyInput.value.slice(0, 60);
+    saveState();
+    const t = dict();
+    const audited = state.items.map(item => ({ item, result: auditItem(item, state.rent, state.mgmt, t) }));
+    el('emailPreview').value = buildJapaneseEmail(audited);
+  };
+
+  function syncToneButtons() {
+    const soft = state.tone !== 'firm';
+    el('toneSoft').classList.toggle('is-active', soft);
+    el('toneFirm').classList.toggle('is-active', !soft);
+    el('toneSoft').setAttribute('aria-pressed', soft ? 'true' : 'false');
+    el('toneFirm').setAttribute('aria-pressed', !soft ? 'true' : 'false');
+  }
+  syncToneButtons();
+
+  el('toneSoft').onclick = () => {
+    state.tone = 'soft';
+    syncToneButtons();
+    saveState();
+    renderAll();
+  };
+  el('toneFirm').onclick = () => {
+    state.tone = 'firm';
+    syncToneButtons();
+    saveState();
+    renderAll();
+  };
+
+  el('sampleBtn').onclick = () => {
+    undoSnapshot = null;
+    el('undoBar').hidden = true;
+    state = SAMPLE_PRESET();
+    rentInput.value = String(state.rent);
+    mgmtInput.value = String(state.mgmt);
+    propertyInput.value = state.property;
+    syncToneButtons();
+    saveState();
+    renderAll();
+    showToast(dict().sampleToast);
+  };
+
+  el('clearBtn').onclick = () => {
+    undoSnapshot = { ...state, items: state.items.map(item => ({ ...item })) };
+    state.rent = 0;
+    state.mgmt = 0;
+    state.property = '';
+    for (const item of state.items) {
+      item.amount = 0;
+      item.negotiate = false;
+    }
+    rentInput.value = '0';
+    mgmtInput.value = '0';
+    propertyInput.value = '';
+    saveState();
+    renderAll();
+    el('undoBar').hidden = false;
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => {
+      el('undoBar').hidden = true;
+      undoSnapshot = null;
+    }, 8000);
+  };
+
+  el('undoBtn').onclick = () => {
+    if (!undoSnapshot) return;
+    state = normalizeState(undoSnapshot);
+    undoSnapshot = null;
+    clearTimeout(undoTimer);
+    el('undoBar').hidden = true;
+    rentInput.value = String(state.rent);
+    mgmtInput.value = String(state.mgmt);
+    propertyInput.value = state.property;
+    syncToneButtons();
+    saveState();
+    renderAll();
+  };
+
+  el('addItemForm').onsubmit = event => {
+    event.preventDefault();
+    const label = el('customLabel').value.trim();
+    const amount = parseYen(el('customAmount').value);
+    const customType = el('customCategory').value;
+    if (!label && amount === 0) {
+      el('customLabel').focus();
+      return;
+    }
+    const finalLabel = label || (currentLang() === 'ja' ? 'その他費用' : 'Other Fee');
+    state.items.push({
+      id: 'custom_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+      custom: true,
+      label: finalLabel.slice(0, 48),
+      customType: ['junk', 'negotiable', 'contract'].includes(customType) ? customType : 'negotiable',
+      amount,
+      negotiate: customType !== 'contract'
+    });
+    el('customLabel').value = '';
+    el('customAmount').value = '';
+    saveState();
+    renderAll();
+    showToast(dict().addedToast);
+  };
+
+  async function copyTextSafe(text) {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {}
+    try {
+      const box = el('emailPreview');
+      const prev = box.value;
+      if (prev !== text) box.value = text;
+      box.focus();
+      box.select();
+      const ok = document.execCommand('copy');
+      if (prev !== text) box.value = prev;
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  el('copyEmailBtn').onclick = async () => {
+    const emailText = el('emailPreview').value;
+    await copyTextSafe(emailText);
+    showToast(dict().copiedToast);
+  };
+
+  el('shareBtn').onclick = async () => {
+    const shareUrl = location.protocol === 'file:' ? 'https://peterkuo.github.io/jp-rent-audit/' : (location.origin + location.pathname);
+    const t = dict();
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: t.appTitle, url: shareUrl });
+        showToast(t.sharedToast);
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    await copyTextSafe(shareUrl);
+    showToast(t.copiedLinkToast);
+  };
+
+  el('help').onclick = () => dialog.showModal();
+  document.addEventListener('keydown', event => {
+    if (event.key === '?' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) && !dialog.open) {
+      event.preventDefault();
+      dialog.showModal();
+    }
+  });
+
+  translate();
+})();
+</script>
+</body>
+</html>

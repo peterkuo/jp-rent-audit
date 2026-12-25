@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Japan Rent Audit — offline-first itemized audit of Japanese rental move-in quotes and polite Japanese negotiation email generator.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Japan Rent Audit — Rental Initial Cost Auditor">
+  <meta property="og:description" content="Flag statutory brokerage caps vs negotiable junk fees in Japanese rental quotes, and generate a polite Japanese negotiation email 100% locally.">
+  <title>Japan Rent Audit</title>
+  <!-- web:head -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-180.png">
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./version.js"></script>
+  <script defer src="./locales.js"></script>
+  <script defer src="./app.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./download.js"></script>
+  <script defer src="./versions.js"></script>
+  <!-- /web:head -->
+</head>
+<body>
+  <main>
+    <header>
+      <div class="title-wrap">
+        <strong id="appTitle" data-text="appTitle">Japan Rent Audit</strong>
+        <span class="ver-meta" dir="ltr">
+          <small id="version"></small>
+          <small class="beta-tag">· Beta</small>
+          <small class="byline">by TaiOne</small>
+        </span>
+      </div>
+      <div class="header-controls">
+        <select id="language" aria-label="Language"></select>
+        <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <div id="errorBanner" class="error-banner" role="alert" hidden>
+      <span data-text="errorFallback">Something went wrong locally.</span>
+      <button id="resetAppBtn" type="button" data-text="resetApp">Reset &amp; Reload</button>
+    </div>
+
+    <div class="workspace">
+      <section class="audit-col" aria-label="Quote Input and Itemized Audit">
+        <div class="card rent-card">
+          <div class="card-head">
+            <h1 class="card-title" data-text="rentBasisTitle">Monthly Rent Basis</h1>
+            <div class="card-actions">
+              <button id="sampleBtn" type="button" class="btn-ghost" data-text="loadSample">Sample</button>
+              <button id="clearBtn" type="button" class="btn-ghost" data-text="clear">Clear</button>
+            </div>
+          </div>
+
+          <div id="undoBar" class="undo-bar" role="status" hidden>
+            <span data-text="clearedHint">Cleared quote amounts.</span>
+            <button id="undoBtn" type="button" class="btn-inline" data-text="undo">Undo</button>
+          </div>
+
+          <div class="rent-grid">
+            <label class="field" for="rentInput">
+              <span data-text="monthlyRent">Monthly Rent (家賃)</span>
+              <div class="yen-box">
+                <span class="yen-prefix" aria-hidden="true">¥</span>
+                <input id="rentInput" type="text" inputmode="numeric" autocomplete="off" value="85000">
+              </div>
+            </label>
+            <label class="field" for="mgmtInput">
+              <span data-text="mgmtFee">Mgmt / Common Fee (管理費)</span>
+              <div class="yen-box">
+                <span class="yen-prefix" aria-hidden="true">¥</span>
+                <input id="mgmtInput" type="text" inputmode="numeric" autocomplete="off" value="5000">
+              </div>
+            </label>
+          </div>
+          <p id="capHint" class="cap-hint"></p>
+        </div>
+
+        <div class="card items-card">
+          <div class="card-head">
+            <h2 class="card-title" data-text="quoteItemsTitle">Move-In Quote Items</h2>
+            <span id="itemsMeta" class="items-meta"></span>
+          </div>
+          <div id="quoteList" class="quote-list"></div>
+
+          <form id="addItemForm" class="add-item-form">
+            <div class="add-item-grid">
+              <input id="customLabel" type="text" maxlength="48" data-placeholder="customLabelPlaceholder" placeholder="Custom fee name (e.g. 町内会費)" aria-label="Custom fee name">
+              <div class="yen-box add-yen">
+                <span class="yen-prefix" aria-hidden="true">¥</span>
+                <input id="customAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="Custom fee amount">
+              </div>
+              <select id="customCategory" aria-label="Fee classification">
+                <option value="junk" data-text="catJunk">Likely Junk</option>
+                <option value="negotiable" data-text="catNegotiable">Negotiable</option>
+                <option value="contract" data-text="catContract">Contract / Fixed</option>
+              </select>
+              <button type="submit" class="btn-secondary" data-text="addItem">Add</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section class="result-col" aria-label="Audit Summary and Negotiation Email">
+        <div class="card summary-card">
+          <div class="metrics-grid">
+            <div class="metric">
+              <span class="metric-label" data-text="quoteTotalLabel">Quote Total</span>
+              <output id="totalOut" class="metric-val" dir="ltr">¥0</output>
+            </div>
+            <div class="metric metric-highlight">
+              <span class="metric-label" data-text="savingsLabel">Negotiable / Excess</span>
+              <output id="savingsOut" class="metric-val" dir="ltr">¥0</output>
+            </div>
+            <div class="metric">
+              <span class="metric-label" data-text="targetLabel">Target After Review</span>
+              <output id="targetOut" class="metric-val" dir="ltr">¥0</output>
+            </div>
+          </div>
+          <p id="verdictSummary" class="verdict-summary"></p>
+        </div>
+
+        <div class="card email-card">
+          <div class="card-head">
+            <h2 class="card-title" data-text="emailTitle">Polite Japanese Email</h2>
+            <div class="tone-group" role="group" aria-label="Tone">
+              <button id="toneSoft" type="button" class="tone-btn is-active" aria-pressed="true" data-text="toneSoft">Polite</button>
+              <button id="toneFirm" type="button" class="tone-btn" aria-pressed="false" data-text="toneFirm">Cite Act</button>
+            </div>
+          </div>
+          <p class="email-note" data-text="emailNote"></p>
+          <label class="field prop-field" for="propertyInput">
+            <span data-text="propertyLabel">Property Name (Optional, kept local)</span>
+            <input id="propertyInput" type="text" maxlength="60" data-placeholder="propertyPlaceholder" placeholder="e.g. ○○マンション 203号室">
+          </label>
+          <textarea id="emailPreview" class="email-preview" rows="13" readonly aria-label="Generated Japanese negotiation email"></textarea>
+          <div class="primary-actions">
+            <button id="copyEmailBtn" type="button" class="btn-primary">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span data-text="copyEmail">Copy Japanese Email</span>
+            </button>
+            <button id="shareBtn" type="button" class="btn-secondary">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5 15.4 17.5M15.4 6.5 8.6 10.5"/></svg>
+              <span data-text="shareTool">Share</span>
+            </button>
+          </div>
+        </div>
+
+        <aside class="disclaimer-box">
+          <p data-text="disclaimer"></p>
+          <p class="legal-sources" data-text="legalSources"></p>
+        </aside>
+      </section>
+    </div>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <section class="help-section">
+      <p><strong data-text="helpAuditLead"></strong> <span data-text="helpAuditBody"></span></p>
+      <p><strong data-text="helpEmailLead"></strong> <span data-text="helpEmailBody"></span></p>
+      <p><strong data-text="helpPrivacyLead"></strong> <span data-text="helpPrivacyBody"></span></p>
+      <p class="help-disclaimer"><strong data-text="helpLegalLead"></strong> <span data-text="disclaimer"></span></p>
+      <p class="legal-sources" data-text="legalSources"></p>
+    </section>
+
+    <!-- web:install -->
+    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+    <p data-text="browserUpdates"></p>
+    <span id="updateStatus" role="status"></span>
+    <a id="offline" href="./offline.html" download="jp-rent-audit.html">
+      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+    </a>
+    <p data-text="downloadHelp"></p>
+    <details id="versions">
+      <summary data-text="pastTitle">Version history</summary>
+      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+      <p data-text="pastHint"></p>
+      <p id="versionNotice" role="status" hidden></p>
+      <ul id="pastVersions"></ul>
+      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+    </details>
+    <h3>iPhone / iPad</h3>
+    <p data-text="installApple"></p>
+    <h3>Android</h3>
+    <p data-text="installAndroid"></p>
+    <!-- /web:install -->
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="otherApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">Explore TaiOne’s other apps ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=jp-rent-audit&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
+      </div>
+    </footer>
+  </dialog>
+</body>
+</html>

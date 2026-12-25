@@ -1,0 +1,68 @@
+# jp-rent-audit 專案交接
+
+## 目標與使用情境
+
+- **產品名稱**：賃貸初期費用監査機 / Japan Rent Audit（slug：`jp-rent-audit`）
+- **版本狀態**：`v001 · Beta`（`version.js` 維持 `'v001'`，頁首版號旁顯示低調 `· Beta by TaiOne` 純文字）。
+- **核心功能**：專為日本租屋初期費用估算單（初期費用見積書）設計之純本機單頁稽核器，依宅地建物取引業法第46条、民法第622条の2及國交省原状回復ガイドライン自動標示法定項目／可交渉項目／不要付帯費用（消毒費、24hサポート、事務手数料等），並一鍵生成得體的日文商務敬語交涉信（`丁寧・相談`／`法規根拠を明記` 雙語調切換）。
+- **分享歸類（R053）**：屬「成果／互動／生成器」型工具，主操作區保留「共有 / Share」按鈕（僅分享乾淨工具網址，絕不帶入房租或物件名等私人資料）。
+
+## 地區限定分類與語系規範
+
+- **類別**：`languages.md` 定義之 **(A) 硬法規／硬格式地區限定 App**。
+- **地區代碼（ISO 3166-1 alpha-2）**：`JP`，公開清單 `webApps` 收錄時須加註 `data-region="JP"` 與低調 `Beta` 標籤。
+- **介面語系豁免**：產品內文 UI 完整提供目標國母語 **日文 (`ja`)** ＋ **英文 (`en`)**，其他未支援語系安全回退至 `en`。
+- **公開清單名稱**：`tools/directory-names.json` 已填齊全部 18 語系簡短名稱並標明適用日本（Japan），通過 `validateDirectoryNames`。
+
+## 檔案分工、資料保存、版本與快取機制
+
+- `index.html`、`style.css`、`app.js`、`locales.js`、`version.js`：核心介面、稽核引擎、`ja`/`en` 字典與本機儲存（`jp-rent-audit.state.v1`、`jp-rent-audit.language`，皆以 `try/catch` 包裝）。
+- `site.js`、`download.js`、`versions.js`、`sw.js`、`manifest.webmanifest`：SW 雙軌快取隔離（瀏覽器自動查版 vs 主畫面手動更新）、離線下載（`Ctrl+S` / `⌘S`）、歷史版本按需讀取、以及正式站 GoatCounter 瀏覽計數（`/jp-rent-audit/`）。
+- `tools/icons.mjs`：原創幾何收據＋勾選圖示（`icons/app-180.png`、`192.png`、`512.png`）。
+- `tools/offline.mjs` / `offline.html`：零外部 CDN 單檔離線版（已驗證與來源同步）。
+
+## 單檔離線版產生與驗收、授權和素材來源
+
+- 授權：`LICENSE`（© 2026 TaiOne · MIT License）與 `docs/RIGHTS.md`；純原創程式與幾何 PNG 圖示，零第三方 CDN。
+- 免責與依據：主頁結果區與「？」說明頁常駐「僅供本機參考，非正式法律／稅務意見」與根拠法令清單（宅建業法第46条・国交省告示、国交省原状回復ガイドライン、民法第622条の2）。
+- 離線白名單：`tools/history.mjs` 與 `tools/verify.mjs` 僅放行 `#otherApps` (`https://peterkuo.github.io/webApps/`) 與 `#feedback` (`https://peterkuo.github.io/webApps/feedback/?...`)。
+
+## 本次施工前查核與自動化驗收結果（2026-12-25）
+
+- 規範查核：已完整讀取 `C:\projects\webApp\AGENTS.md`、`webapp-kit/AGENTS.md`、`languages.md`、`publishing.md`、`docs/TASTE.md`，並以 `.webapp-kit` 記錄基準。
+- `node tools/prepare-preview.mjs`：PASS（輸出 `Preview v001`，同步重建 `offline.html`）。
+- `node --test tools/verify.mjs`：PASS（20/20 測試全過，涵蓋 `ja`/`en` 回退、18 語公開清單名稱、SW 雙軌更新、GoatCounter 隱私隔離、離線單檔一致性、無孤兒按鈕與稽核／信件生成邏輯）。
+- `node ..\webapp-kit\tools\stability-lint.mjs jp-rent-audit --strict`：PASS（0 error, 0 warn）。
+- `node ..\webapp-kit\tools\stability-smoke.mjs jp-rent-audit`：PASS（5/5 gates：clean-load、corrupt-storage、desktop/mobile viewports 0 overflow、offline-mode、rapid-clicks）。
+- 實機待測：iOS Safari / Android Chrome 實機加入主畫面顯示與長按選字手感待後續實機確認；Beta 轉正前須另通過 5 角色黑盒假人驗貨（Persona QA）。
+
+## GitHub 儲存庫、冷卻狀態與一鍵補推指令
+
+- **預計目的地**：`https://github.com/peterkuo/jp-rent-audit`（Public、`main` 根目錄啟用 GitHub Pages、`https://peterkuo.github.io/jp-rent-audit/`）。
+- **目前狀態**：已完成乾淨本機 `main` 提交；因 `gh-throttle.mjs` 顯示跨專案 `createRepository` 處於 GitHub 次級速率限制冷卻中（`cooldownUntil: 2026-12-25T14:09:07.732Z` / 台北時間 22:09，原因：`secondary rate limit on iching-coins`），依規範保留乾淨本機 commit，未重試建倉。
+
+### 冷卻結束後一鍵建倉、啟用 Pages 與投遞公開清單指令
+
+```powershell
+cd C:\projects\webApp\jp-rent-audit
+node ..\webapp-kit\tools\gh-throttle.mjs acquire --wait 120 --owner jp-rent-audit-dev
+if ($LASTEXITCODE -eq 0) {
+  gh repo create peterkuo/jp-rent-audit --public --source=. --remote=origin --push --description "Japan rental move-in quote auditor (flag statutory vs junk fees) and polite Japanese negotiation email generator."
+  gh repo edit peterkuo/jp-rent-audit --homepage "https://peterkuo.github.io/jp-rent-audit/"
+  gh api -X POST repos/peterkuo/jp-rent-audit/pages -f build_type=legacy -f "source[branch]=main" -f "source[path]=/"
+  node ..\webapp-kit\tools\publish-app.mjs jp-rent-audit --publish --queue
+}
+```
+
+> **注意**：`webApps` 首次收錄本專案時，請確認該列 `<a class="entry ...">` 加上 `data-region="JP"` 與低調 `Beta` 標籤。
+
+## 本機預覽、測試及清單狀態
+
+```sh
+node tools/prepare-preview.mjs
+node --test tools/verify.mjs
+node tools/preview.mjs
+```
+
+- Local 共用測試清單（`webApps.html`）：已登記 `jp-rent-audit`。
+- GitHub 公開目錄（`webApps`）：待上方一鍵補推完成後由 `publish-app.mjs --publish --queue` 排入批次消化佇列。
