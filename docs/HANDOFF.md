@@ -66,3 +66,9 @@ node tools/preview.mjs
 
 - Local 共用測試清單（`webApps.html`）：已登記 `jp-rent-audit`。
 - GitHub 公開目錄（`webApps`）：待上方一鍵補推完成後由 `publish-app.mjs --publish --queue` 排入批次消化佇列。
+
+## 補推與公開上架紀錄（2026-12-26）
+- **GitHub 儲存庫**：[peterkuo/jp-rent-audit](https://github.com/peterkuo/jp-rent-audit)（public，`main`）
+- **正式網址 / Pages**：[https://peterkuo.github.io/jp-rent-audit/](https://peterkuo.github.io/jp-rent-audit/)（`main` / `/` 已啟用）
+- **交付版本**：`v001`（程式提交 `bd0d8b765abf0ed7fbac4d2fc703442761b3604d`，純交接紀錄不升版）
+- **公開目錄佇列**：已投遞進 `webapp-kit` `directory-queue`，待全批補推完成後合批同步至 `webApps`。
