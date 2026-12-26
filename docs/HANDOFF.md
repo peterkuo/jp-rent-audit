@@ -3,9 +3,9 @@
 ## 目標與使用情境
 
 - **產品名稱**：賃貸初期費用監査機 / Japan Rent Audit（slug：`jp-rent-audit`）
-- **版本狀態**：`v001 · Beta`（`version.js` 維持 `'v001'`，頁首版號旁顯示低調 `· Beta by TaiOne` 純文字）。
+- **版本狀態**：`v002 · Beta`（`version.js` 為 `'v002'`，頁首版號旁顯示低調 `· Beta by TaiOne` 純文字）。
 - **核心功能**：專為日本租屋初期費用估算單（初期費用見積書）設計之純本機單頁稽核器，依宅地建物取引業法第46条、民法第622条の2及國交省原状回復ガイドライン自動標示法定項目／可交渉項目／不要付帯費用（消毒費、24hサポート、事務手数料等），並一鍵生成得體的日文商務敬語交涉信（`丁寧・相談`／`法規根拠を明記` 雙語調切換）。
-- **分享歸類（R053）**：屬「成果／互動／生成器」型工具，主操作區保留「共有 / Share」按鈕（僅分享乾淨工具網址，絕不帶入房租或物件名等私人資料）。
+- **分享歸類（R053）**：因隱私原則僅分享乾淨工具網址、不帶入私人報價參數，依 R053 於 `v002` 將 `#shareBtn` 移至「？」說明頁頂端，主操作區保留唯一實心強調色 CTA「複製日文交涉信」。
 
 ## 地區限定分類與語系規範
 
@@ -72,3 +72,24 @@ node tools/preview.mjs
 - **正式網址 / Pages**：[https://peterkuo.github.io/jp-rent-audit/](https://peterkuo.github.io/jp-rent-audit/)（`main` / `/` 已啟用）
 - **交付版本**：`v001`（程式提交 `bd0d8b765abf0ed7fbac4d2fc703442761b3604d`，純交接紀錄不升版）
 - **公開目錄佇列**：已投遞進 `webapp-kit` `directory-queue`，待全批補推完成後合批同步至 `webApps`。
+
+## 審查修繕紀錄（2026-12-26 · `v002`）
+
+依 [REVIEW.md](REVIEW.md)（原評分 76）完成 Top 3 高槓桿升級與關鍵 Bug 修繕：
+- **演算法與資料保護修復**：
+  - 修正勾選 `savings === 0` 項目（如前家賃、正常押金、合規清潔費）時誤將整筆金額計入 `#savingsOut` 的 Bug。
+  - `cleaning <= ¥50,000` 改標 `ok`；`rent === 0` 時有金額的 `brokerage` 改提示先輸入月租而非誤亮 `ok`；輸入超額仲介費或換鎖費自動勾選進信件。
+  - `#sampleBtn` 改為寫入 `undoSnapshot` 並顯示 `#undoBar`（R099 防誤觸），`#clearBtn` 改為危險描邊樣式與其區隔。
+  - `copyTextSafe()` 檢查回傳值才顯示成功 Toast，失敗則顯示手動複製提示；移除 `#emailPreview` 的 `readonly` 讓用戶可微調內容。
+- **單一強調色、語調差異與 Top Layer Toast**：
+  - `.neg-toggle[aria-pressed="true"]` 降階為淺綠細框＋打勾，全頁由 `#copyEmailBtn`（與手機吸底主鍵）獨佔實心深苔綠主強調色；依 R053 將純網址 `#shareBtn` 移至 `？` 說明頁頂端。
+  - 補齊 `disinfection`、`support24`、`fire_insurance`、`reikin`、`guarantor` 在 `Cite Act` 模式下的法規／ガイドライン依據句型。
+  - `#toast` 升級為 `popover="manual"` Top Layer Toast（R098）。
+- **行動版與桌機手感優化**：
+  - 手機 `<860px` 新增吸底即時省額＋複製／跳轉條（`.mobile-bar`，全按鈕 ≥44px）；桌機 `.result-col` 加上視窗高度內捲動並縮減 `#emailPreview` 預設高度避免裁切主鈕。
+  - `quoteList` 中 `¥0` 項目改為單行緊湊列（點擊展開輸入），金額輸入框支援 `onfocus` 全選與即時去前導零。
+- **驗證結果**：
+  - `node tools/prepare-preview.mjs`：PASS（升版 `v002` 並重建 `offline.html`）。
+  - `node --test tools/verify.mjs`：PASS（20/20，含新增回歸斷言）。
+  - `node ..\webapp-kit\tools\stability-lint.mjs jp-rent-audit --strict`：PASS（0 error, 0 warn）。
+  - `node ..\webapp-kit\tools\stability-smoke.mjs jp-rent-audit`：PASS（5/5 gates）。

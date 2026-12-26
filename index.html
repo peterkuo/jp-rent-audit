@@ -52,12 +52,12 @@
             <h1 class="card-title" data-text="rentBasisTitle">Monthly Rent Basis</h1>
             <div class="card-actions">
               <button id="sampleBtn" type="button" class="btn-ghost" data-text="loadSample">Sample</button>
-              <button id="clearBtn" type="button" class="btn-ghost" data-text="clear">Clear</button>
+              <button id="clearBtn" type="button" class="btn-ghost btn-ghost-danger" data-text="clear">Clear</button>
             </div>
           </div>
 
           <div id="undoBar" class="undo-bar" role="status" hidden>
-            <span data-text="clearedHint">Cleared quote amounts.</span>
+            <span id="undoText" data-text="clearedHint">Cleared quote amounts.</span>
             <button id="undoBtn" type="button" class="btn-inline" data-text="undo">Undo</button>
           </div>
 
@@ -124,7 +124,7 @@
           <p id="verdictSummary" class="verdict-summary"></p>
         </div>
 
-        <div class="card email-card">
+        <div id="emailCard" class="card email-card">
           <div class="card-head">
             <h2 class="card-title" data-text="emailTitle">Polite Japanese Email</h2>
             <div class="tone-group" role="group" aria-label="Tone">
@@ -137,15 +137,11 @@
             <span data-text="propertyLabel">Property Name (Optional, kept local)</span>
             <input id="propertyInput" type="text" maxlength="60" data-placeholder="propertyPlaceholder" placeholder="e.g. ○○マンション 203号室">
           </label>
-          <textarea id="emailPreview" class="email-preview" rows="13" readonly aria-label="Generated Japanese negotiation email"></textarea>
+          <textarea id="emailPreview" class="email-preview" rows="9" aria-label="Generated Japanese negotiation email"></textarea>
           <div class="primary-actions">
             <button id="copyEmailBtn" type="button" class="btn-primary">
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
               <span data-text="copyEmail">Copy Japanese Email</span>
-            </button>
-            <button id="shareBtn" type="button" class="btn-secondary">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5 15.4 17.5M15.4 6.5 8.6 10.5"/></svg>
-              <span data-text="shareTool">Share</span>
             </button>
           </div>
         </div>
@@ -156,15 +152,33 @@
         </aside>
       </section>
     </div>
+
+    <div id="mobileBar" class="mobile-bar">
+      <button id="mobileJumpBtn" type="button" class="mobile-bar-summary">
+        <span class="mobile-bar-label" data-text="savingsLabel">Negotiable / Excess</span>
+        <strong id="mobileSavingsOut" class="mobile-bar-val" dir="ltr">¥0</strong>
+      </button>
+      <button id="mobileCopyBtn" type="button" class="btn-primary mobile-bar-cta">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span data-text="mobileCopyEmail">Copy Email</span>
+      </button>
+    </div>
   </main>
 
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" popover="manual" hidden></div>
 
   <dialog aria-labelledby="guide">
     <form method="dialog">
       <h2 id="guide" data-text="help">Help</h2>
       <button id="close" aria-label="Close">×</button>
     </form>
+
+    <div class="help-share-row">
+      <button id="shareBtn" type="button" class="btn-secondary help-share-btn">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5 15.4 17.5M15.4 6.5 8.6 10.5"/></svg>
+        <span data-text="shareTool">Share this tool</span>
+      </button>
+    </div>
 
     <section class="help-section">
       <p><strong data-text="helpAuditLead"></strong> <span data-text="helpAuditBody"></span></p>

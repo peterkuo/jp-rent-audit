@@ -444,4 +444,35 @@ test('audit engine flags brokerage cap, junk fees and generates polite Japanese 
   brokerageInput.oninput();
   const brokerageBadge = getEl('quoteList').children[0].children[0].children[1];
   assert.equal(brokerageBadge.dataset.status, 'overcap');
+
+  // Test cleaning <= 50,000 is 'ok' and toggling zero-savings items (advance_rent) does not inflate savingsOut
+  const cleaningRow = getEl('quoteList').children[9];
+  assert.equal(cleaningRow.dataset.status, 'ok');
+  const savingsBefore = getEl('savingsOut').textContent;
+  const advanceRentToggle = getEl('quoteList').children[10].children[1].children[1].children[0];
+  advanceRentToggle.onclick();
+  assert.equal(getEl('savingsOut').textContent, savingsBefore);
+
+  // Test Cite Act vs Polite tone produces distinct text for disinfection and fire_insurance
+  const softEmail = getEl('emailPreview').value;
+  getEl('toneFirm').onclick();
+  const firmEmail = getEl('emailPreview').value;
+  assert.notEqual(firmEmail, softEmail);
+  assert.match(firmEmail, /保険業法/);
+  assert.match(firmEmail, /任意付帯サービス/);
+
+  // Test rent === 0 does not mark brokerage as 'ok'
+  getEl('rentInput').value = '0';
+  getEl('rentInput').oninput();
+  assert.equal(getEl('quoteList').children[0].dataset.status, 'negotiable');
+
+  // Test Sample button supports Undo bar restoration
+  getEl('rentInput').value = '120000';
+  getEl('rentInput').oninput();
+  getEl('sampleBtn').onclick();
+  assert.equal(getEl('rentInput').value, '85000');
+  assert.equal(getEl('undoBar').hidden, false);
+  getEl('undoBtn').onclick();
+  assert.equal(getEl('rentInput').value, '120000');
+  assert.equal(getEl('undoBar').hidden, true);
 });

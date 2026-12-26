@@ -104,6 +104,22 @@
   let undoSnapshot = null;
   let undoTimer = null;
   let toastTimer = null;
+  const expandedZeroIds = new Set();
+
+  function showUndoBar(hintKey) {
+    const bar = el('undoBar');
+    const txt = el('undoText');
+    if (txt) {
+      txt.dataset.text = hintKey;
+      txt.textContent = dict()[hintKey] || '';
+    }
+    if (bar) bar.hidden = false;
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => {
+      if (bar) bar.hidden = true;
+      undoSnapshot = null;
+    }, 8000);
+  }
 
   // Global error escape hatch
   const errorBanner = el('errorBanner');
@@ -138,8 +154,20 @@
     if (!toast) return;
     toast.textContent = text;
     toast.hidden = false;
+    try {
+      if (typeof toast.showPopover === 'function' && !toast.matches(':popover-open')) {
+        toast.showPopover();
+      }
+    } catch {}
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toast.hidden = true; }, 1800);
+    toastTimer = setTimeout(() => {
+      try {
+        if (typeof toast.hidePopover === 'function' && toast.matches(':popover-open')) {
+          toast.hidePopover();
+        }
+      } catch {}
+      toast.hidden = true;
+    }, 1800);
   }
 
   // Audit classification engine
@@ -161,7 +189,14 @@
 
     switch (item.id) {
       case 'brokerage': {
-        if (rent > 0 && amount > fullCap) {
+        if (rent <= 0) {
+          return {
+            status: 'negotiable',
+            savings: 0,
+            note: t.note_brokerage_no_rent
+          };
+        }
+        if (amount > fullCap) {
           const mgmtFull = Math.round(baseTotal * 1.1);
           const nearMgmt = mgmt > 0 && Math.abs(amount - mgmtFull) <= 100;
           return {
@@ -172,7 +207,7 @@
               : formatTemplate(t.note_brokerage_overcap, { full: fmtYen(fullCap).slice(1) })
           };
         }
-        if (rent > 0 && amount > halfCap) {
+        if (amount > halfCap) {
           const mgmtHalf = Math.round(baseTotal * 0.55);
           const nearMgmtHalf = mgmt > 0 && Math.abs(amount - mgmtHalf) <= 100;
           return {
@@ -225,7 +260,7 @@
         if (amount > 50000) {
           return { status: 'negotiable', savings: Math.max(0, amount - 38500), note: t.note_cleaning_high };
         }
-        return { status: 'negotiable', savings: 0, note: t.note_cleaning_ok };
+        return { status: 'ok', savings: 0, note: t.note_cleaning_ok };
       case 'advance_rent':
       default:
         return { status: 'ok', savings: 0, note: t.note_advance_rent };
@@ -300,6 +335,8 @@
         } else if (item.id === 'disinfection' || item.id === 'support24' || item.id === 'admin' || item.customType === 'junk') {
           if (firm && item.id === 'admin') {
             lines.push(`・${name}（現在 ${amt}）：仲介手数料とは別の事務手数料等の法的根拠を確認したく、任意付帯であれば外していただくことは可能でしょうか。`);
+          } else if (firm) {
+            lines.push(`・${name}（現在 ${amt}）：宅地建物取引業法上、媒介報酬とは別の任意付帯サービスと認識しております。契約必須条件でなければ外していただくことは可能でしょうか。`);
           } else {
             lines.push(`・${name}（現在 ${amt}）：任意の付帯オプションであれば、今回は外していただくことは可能でしょうか。`);
           }
@@ -310,11 +347,23 @@
             lines.push(`・${name}（現在 ${amt}）：オーナー様側でのご負担または任意で外すことは可能でしょうか。`);
           }
         } else if (item.id === 'fire_insurance') {
-          lines.push(`・${name}（現在 ${amt}）：同等補償内容の火災保険へ個人で加入する形（または安価なプランへの変更）をご相談できますでしょうか。`);
+          if (firm) {
+            lines.push(`・${name}（現在 ${amt}）：保険業法および独占禁止法の趣旨に照らし、同等補償内容の火災保険へ個人で加入する形（持ち込み）をご相談できますでしょうか。`);
+          } else {
+            lines.push(`・${name}（現在 ${amt}）：同等補償内容の火災保険へ個人で加入する形（または安価なプランへの変更）をご相談できますでしょうか。`);
+          }
         } else if (item.id === 'reikin') {
-          lines.push(`・${name}（現在 ${amt}）：長期入居を希望しており、減額または礼金なしでのご相談は可能でしょうか。`);
+          if (firm) {
+            lines.push(`・${name}（現在 ${amt}）：法的義務のない慣習的費用と承知しておりますが、長期入居を前提に減額または礼金なしでのご調整は可能でしょうか。`);
+          } else {
+            lines.push(`・${name}（現在 ${amt}）：長期入居を希望しており、減額または礼金なしでのご相談は可能でしょうか。`);
+          }
         } else if (item.id === 'guarantor') {
-          lines.push(`・${name}（現在 ${amt}）：初回保証料率の低いプランが選択可能かご確認いただけますでしょうか。`);
+          if (firm) {
+            lines.push(`・${name}（現在 ${amt}）：保証委託契約の初回保証料について、より低料率のプランや他社保証の選択余地があるかご確認いただけますでしょうか。`);
+          } else {
+            lines.push(`・${name}（現在 ${amt}）：初回保証料率の低いプランが選択可能かご確認いただけますでしょうか。`);
+          }
         } else {
           lines.push(`・${name}（現在 ${amt}）：条件や減額・見直しの余地があるかご相談させていただけますでしょうか。`);
         }
@@ -363,7 +412,43 @@
       }
       if (item.negotiate && item.amount > 0) {
         selectedCount++;
-        potentialSavings += result.savings > 0 ? result.savings : item.amount;
+        potentialSavings += result.savings;
+      }
+
+      const { name, sub } = itemDisplayName(item, t);
+      const isCompactZero = item.amount === 0 && !item.custom && !expandedZeroIds.has(item.id);
+      if (isCompactZero) {
+        const row = document.createElement('div');
+        row.className = 'quote-row is-zero-compact';
+        row.dataset.status = 'ok';
+        const nameWrap = document.createElement('div');
+        nameWrap.className = 'row-name-wrap';
+        const titleEl = document.createElement('span');
+        titleEl.className = 'row-title';
+        titleEl.textContent = name;
+        nameWrap.append(titleEl);
+        if (sub) {
+          const subEl = document.createElement('span');
+          subEl.className = 'row-sub';
+          subEl.textContent = sub;
+          nameWrap.append(subEl);
+        }
+        const expandBtn = document.createElement('button');
+        expandBtn.type = 'button';
+        expandBtn.className = 'zero-expand-btn';
+        expandBtn.textContent = t.editAmount;
+        expandBtn.onclick = () => {
+          expandedZeroIds.add(item.id);
+          renderAll();
+          const target = list.querySelector(`input[data-item-input="${item.id}"]`);
+          if (target) {
+            target.focus();
+            target.select();
+          }
+        };
+        row.append(nameWrap, expandBtn);
+        list.append(row);
+        continue;
       }
 
       const row = document.createElement('div');
@@ -374,7 +459,6 @@
       top.className = 'row-top';
       const nameWrap = document.createElement('div');
       nameWrap.className = 'row-name-wrap';
-      const { name, sub } = itemDisplayName(item, t);
       const titleEl = document.createElement('span');
       titleEl.className = 'row-title';
       titleEl.textContent = name;
@@ -407,17 +491,32 @@
       input.value = String(item.amount || 0);
       input.setAttribute('aria-label', name);
       input.dataset.itemInput = item.id;
+      input.onfocus = () => { input.select(); };
       input.oninput = () => {
-        const val = parseYen(input.value);
+        const prevAmount = item.amount;
+        const rawTrim = String(input.value || '').trim();
+        const val = parseYen(rawTrim);
         item.amount = val;
-        if (val > 0 && (item.id === 'disinfection' || item.id === 'support24' || item.id === 'admin' || item.customType === 'junk')) {
-          item.negotiate = true;
+        if (rawTrim !== '') input.value = String(val);
+        if (val > 0) {
+          expandedZeroIds.delete(item.id);
+          const nextAudit = auditItem(item, state.rent, state.mgmt, dict());
+          if (
+            (prevAmount === 0 && (nextAudit.status === 'junk' || nextAudit.status === 'overcap' || item.id === 'key_exchange')) ||
+            nextAudit.status === 'overcap'
+          ) {
+            item.negotiate = true;
+          }
         }
         saveState();
         updateTotalsAndNotes(row, item);
       };
       input.onblur = () => {
         input.value = String(item.amount || 0);
+        if (item.amount === 0 && !item.custom) {
+          expandedZeroIds.delete(item.id);
+          renderAll();
+        }
       };
       yenBox.append(prefix, input);
 
@@ -498,7 +597,7 @@
       }
       if (item.negotiate && item.amount > 0) {
         selectedCount++;
-        potentialSavings += result.savings > 0 ? result.savings : item.amount;
+        potentialSavings += result.savings;
       }
     }
     updateSummaryOutputs(audited, total, potentialSavings, flaggedSavings, junkCount, negCount, selectedCount);
@@ -511,6 +610,8 @@
     el('totalOut').textContent = fmtYen(total);
     el('savingsOut').textContent = fmtYen(displaySavings);
     el('targetOut').textContent = fmtYen(target);
+    if (el('mobileSavingsOut')) el('mobileSavingsOut').textContent = fmtYen(displaySavings);
+    if (el('mobileJumpBtn')) el('mobileJumpBtn').setAttribute('aria-label', t.mobileJumpEmail);
     el('itemsMeta').textContent = formatTemplate(t.itemsSummary, {
       flagged: junkCount + negCount,
       selected: selectedCount
@@ -587,15 +688,21 @@
   mgmtInput.value = String(state.mgmt);
   propertyInput.value = state.property;
 
+  rentInput.onfocus = () => { rentInput.select(); };
   rentInput.oninput = () => {
-    state.rent = parseYen(rentInput.value);
+    const rawTrim = String(rentInput.value || '').trim();
+    state.rent = parseYen(rawTrim);
+    if (rawTrim !== '') rentInput.value = String(state.rent);
     saveState();
     renderAll();
   };
   rentInput.onblur = () => { rentInput.value = String(state.rent); };
 
+  mgmtInput.onfocus = () => { mgmtInput.select(); };
   mgmtInput.oninput = () => {
-    state.mgmt = parseYen(mgmtInput.value);
+    const rawTrim = String(mgmtInput.value || '').trim();
+    state.mgmt = parseYen(rawTrim);
+    if (rawTrim !== '') mgmtInput.value = String(state.mgmt);
     saveState();
     renderAll();
   };
@@ -632,8 +739,8 @@
   };
 
   el('sampleBtn').onclick = () => {
-    undoSnapshot = null;
-    el('undoBar').hidden = true;
+    undoSnapshot = { ...state, items: state.items.map(item => ({ ...item })) };
+    expandedZeroIds.clear();
     state = SAMPLE_PRESET();
     rentInput.value = String(state.rent);
     mgmtInput.value = String(state.mgmt);
@@ -641,11 +748,13 @@
     syncToneButtons();
     saveState();
     renderAll();
+    showUndoBar('sampleLoadedHint');
     showToast(dict().sampleToast);
   };
 
   el('clearBtn').onclick = () => {
     undoSnapshot = { ...state, items: state.items.map(item => ({ ...item })) };
+    expandedZeroIds.clear();
     state.rent = 0;
     state.mgmt = 0;
     state.property = '';
@@ -658,12 +767,7 @@
     propertyInput.value = '';
     saveState();
     renderAll();
-    el('undoBar').hidden = false;
-    clearTimeout(undoTimer);
-    undoTimer = setTimeout(() => {
-      el('undoBar').hidden = true;
-      undoSnapshot = null;
-    }, 8000);
+    showUndoBar('clearedHint');
   };
 
   el('undoBtn').onclick = () => {
@@ -726,11 +830,22 @@
     }
   }
 
-  el('copyEmailBtn').onclick = async () => {
+  async function handleCopyEmail() {
     const emailText = el('emailPreview').value;
-    await copyTextSafe(emailText);
-    showToast(dict().copiedToast);
-  };
+    const ok = await copyTextSafe(emailText);
+    showToast(ok ? dict().copiedToast : dict().copyFailedToast);
+  }
+
+  el('copyEmailBtn').onclick = handleCopyEmail;
+  if (el('mobileCopyBtn')) el('mobileCopyBtn').onclick = handleCopyEmail;
+  if (el('mobileJumpBtn')) {
+    el('mobileJumpBtn').onclick = () => {
+      const target = el('emailCard') || el('emailPreview');
+      if (target && typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    };
+  }
 
   el('shareBtn').onclick = async () => {
     const shareUrl = location.protocol === 'file:' ? 'https://peterkuo.github.io/jp-rent-audit/' : (location.origin + location.pathname);
@@ -744,8 +859,8 @@
         if (err && err.name === 'AbortError') return;
       }
     }
-    await copyTextSafe(shareUrl);
-    showToast(t.copiedLinkToast);
+    const ok = await copyTextSafe(shareUrl);
+    showToast(ok ? t.copiedLinkToast : t.copyFailedToast);
   };
 
   el('help').onclick = () => dialog.showModal();

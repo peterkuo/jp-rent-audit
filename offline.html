@@ -204,6 +204,9 @@ button:active {
   .result-col {
     position: sticky;
     top: 16px;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
   }
 }
 
@@ -250,6 +253,12 @@ button:active {
   font-size: 0.88rem;
   font-weight: 600;
   color: var(--ink);
+}
+
+.btn-ghost-danger {
+  background: transparent;
+  color: var(--danger-ink);
+  border: 1px solid #e4bbb5;
 }
 
 .rent-grid {
@@ -359,6 +368,36 @@ input[inputmode="numeric"] {
   border-color: #e6d3ac;
 }
 
+.quote-row.is-zero-compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px 6px 12px;
+  background: var(--surface);
+  border-style: dashed;
+  border-color: var(--line);
+}
+
+.quote-row.is-zero-compact .row-title {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.zero-expand-btn {
+  min-height: 44px;
+  min-width: auto;
+  padding: 6px 12px;
+  background: var(--surface-soft);
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .row-top {
   display: flex;
   align-items: center;
@@ -444,8 +483,8 @@ input[inputmode="numeric"] {
 }
 
 .neg-toggle[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--ok-bg);
+  color: var(--ok-ink);
   border-color: var(--accent);
 }
 
@@ -595,17 +634,79 @@ input[inputmode="numeric"] {
   border: 1px solid var(--line-strong);
   border-radius: 12px;
   background: var(--bg);
-  padding: 12px;
+  padding: 10px 12px;
   font-size: 0.9rem;
-  line-height: 1.6;
+  line-height: 1.55;
   resize: vertical;
-  min-height: 220px;
+  min-height: 168px;
+}
+
+.email-preview:focus {
+  border-color: var(--accent);
+  background: var(--surface);
+  outline: none;
 }
 
 .primary-actions {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
+}
+
+.mobile-bar {
+  position: sticky;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px 8px 14px;
+  background: rgba(255, 254, 249, 0.96);
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(44, 56, 47, 0.14);
+}
+
+.mobile-bar-summary {
+  display: grid;
+  gap: 1px;
+  text-align: left;
+  background: transparent;
+  padding: 2px 4px;
+  min-height: 44px;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-content: center;
+}
+
+.mobile-bar-label {
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.mobile-bar-val {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--danger-ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.mobile-bar-cta {
+  min-height: 44px;
+  padding: 8px 14px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 0.92rem;
+}
+
+@media (min-width: 860px) {
+  .mobile-bar {
+    display: none;
+  }
 }
 
 .btn-primary,
@@ -663,8 +764,9 @@ input[inputmode="numeric"] {
 
 .toast {
   position: fixed;
-  left: 50%;
-  bottom: max(18px, env(safe-area-inset-bottom));
+  inset: auto auto max(18px, env(safe-area-inset-bottom)) 50%;
+  margin: 0;
+  border: 0;
   transform: translateX(-50%);
   background: var(--ink);
   color: var(--surface);
@@ -673,12 +775,29 @@ input[inputmode="numeric"] {
   font-size: 0.9rem;
   font-weight: 600;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
-  z-index: 40;
+  z-index: 9999;
   pointer-events: none;
+  max-width: min(92vw, 26rem);
+  text-align: center;
+}
+
+@media (max-width: 859px) {
+  .toast {
+    bottom: calc(74px + max(10px, env(safe-area-inset-bottom)));
+  }
 }
 
 .toast[hidden] {
   display: none;
+}
+
+.help-share-row {
+  margin-bottom: 12px;
+}
+
+.help-share-btn {
+  width: 100%;
+  min-height: 44px;
 }
 
 dialog {
@@ -894,12 +1013,12 @@ pre {
             <h1 class="card-title" data-text="rentBasisTitle">Monthly Rent Basis</h1>
             <div class="card-actions">
               <button id="sampleBtn" type="button" class="btn-ghost" data-text="loadSample">Sample</button>
-              <button id="clearBtn" type="button" class="btn-ghost" data-text="clear">Clear</button>
+              <button id="clearBtn" type="button" class="btn-ghost btn-ghost-danger" data-text="clear">Clear</button>
             </div>
           </div>
 
           <div id="undoBar" class="undo-bar" role="status" hidden>
-            <span data-text="clearedHint">Cleared quote amounts.</span>
+            <span id="undoText" data-text="clearedHint">Cleared quote amounts.</span>
             <button id="undoBtn" type="button" class="btn-inline" data-text="undo">Undo</button>
           </div>
 
@@ -966,7 +1085,7 @@ pre {
           <p id="verdictSummary" class="verdict-summary"></p>
         </div>
 
-        <div class="card email-card">
+        <div id="emailCard" class="card email-card">
           <div class="card-head">
             <h2 class="card-title" data-text="emailTitle">Polite Japanese Email</h2>
             <div class="tone-group" role="group" aria-label="Tone">
@@ -979,15 +1098,11 @@ pre {
             <span data-text="propertyLabel">Property Name (Optional, kept local)</span>
             <input id="propertyInput" type="text" maxlength="60" data-placeholder="propertyPlaceholder" placeholder="e.g. ○○マンション 203号室">
           </label>
-          <textarea id="emailPreview" class="email-preview" rows="13" readonly aria-label="Generated Japanese negotiation email"></textarea>
+          <textarea id="emailPreview" class="email-preview" rows="9" aria-label="Generated Japanese negotiation email"></textarea>
           <div class="primary-actions">
             <button id="copyEmailBtn" type="button" class="btn-primary">
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
               <span data-text="copyEmail">Copy Japanese Email</span>
-            </button>
-            <button id="shareBtn" type="button" class="btn-secondary">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5 15.4 17.5M15.4 6.5 8.6 10.5"/></svg>
-              <span data-text="shareTool">Share</span>
             </button>
           </div>
         </div>
@@ -998,15 +1113,33 @@ pre {
         </aside>
       </section>
     </div>
+
+    <div id="mobileBar" class="mobile-bar">
+      <button id="mobileJumpBtn" type="button" class="mobile-bar-summary">
+        <span class="mobile-bar-label" data-text="savingsLabel">Negotiable / Excess</span>
+        <strong id="mobileSavingsOut" class="mobile-bar-val" dir="ltr">¥0</strong>
+      </button>
+      <button id="mobileCopyBtn" type="button" class="btn-primary mobile-bar-cta">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span data-text="mobileCopyEmail">Copy Email</span>
+      </button>
+    </div>
   </main>
 
-  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" popover="manual" hidden></div>
 
   <dialog aria-labelledby="guide">
     <form method="dialog">
       <h2 id="guide" data-text="help">Help</h2>
       <button id="close" aria-label="Close">×</button>
     </form>
+
+    <div class="help-share-row">
+      <button id="shareBtn" type="button" class="btn-secondary help-share-btn">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5 15.4 17.5M15.4 6.5 8.6 10.5"/></svg>
+        <span data-text="shareTool">Share this tool</span>
+      </button>
+    </div>
 
     <section class="help-section">
       <p><strong data-text="helpAuditLead"></strong> <span data-text="helpAuditBody"></span></p>
@@ -1047,7 +1180,7 @@ SOFTWARE.</pre></details>
     </footer>
   </dialog>
 <script>
-const RELEASE = 'v001';
+const RELEASE = 'v002';
 </script>
 <script>
 'use strict';
@@ -1084,6 +1217,7 @@ const messages = {
     "clear": "Clear",
     "undo": "Undo",
     "clearedHint": "Quote amounts cleared.",
+    "sampleLoadedHint": "Loaded Tokyo 1K sample quote.",
     "loadSample": "Sample",
     "checkUpdate": "Check for updates and install",
     "checking": "Checking…",
@@ -1103,7 +1237,7 @@ const messages = {
     "addItem": "Add",
     "quoteTotalLabel": "Quote Total",
     "savingsLabel": "Negotiable / Excess",
-    "targetLabel": "Target After Review",
+    "targetLabel": "Est. After Review",
     "verdictNoData": "Enter your move-in quote items or tap Sample to preview a typical Tokyo 1K breakdown.",
     "verdictClean": "No flagged junk fees or statutory overcharges detected in the entered items.",
     "verdictFound": "{junk} likely junk / over-cap item(s) and {neg} negotiable item(s) flagged. Estimated review range: ¥{savings}.",
@@ -1114,8 +1248,11 @@ const messages = {
     "propertyLabel": "Property Name (Optional, kept local)",
     "propertyPlaceholder": "e.g. Sample Residence 203",
     "copyEmail": "Copy Japanese Email",
-    "shareTool": "Share",
+    "mobileCopyEmail": "Copy Email",
+    "mobileJumpEmail": "Jump to negotiation email",
+    "shareTool": "Share this tool",
     "copiedToast": "Copied Japanese email",
+    "copyFailedToast": "Could not copy automatically — please select and copy.",
     "sharedToast": "Link ready to share",
     "copiedLinkToast": "Tool link copied",
     "sampleToast": "Loaded sample quote",
@@ -1123,7 +1260,8 @@ const messages = {
     "errorFallback": "Unexpected local error occurred.",
     "resetApp": "Reset & Reload",
     "negInclude": "Include",
-    "negIncluded": "Included",
+    "negIncluded": "✓ Included",
+    "editAmount": "Add ¥",
     "removeItem": "Remove custom item",
     "statusOvercap": "Over Statutory Cap",
     "statusJunk": "Junk · Removable",
@@ -1162,6 +1300,7 @@ const messages = {
     "item_advance_rent_name": "Advance / Prorated Rent",
     "item_advance_rent_sub": "前家賃・日割り家賃",
     "note_zero": "Not charged (¥0).",
+    "note_brokerage_no_rent": "Enter monthly rent above to check the statutory brokerage cap (0.55x / 1.1x).",
     "note_brokerage_overcap": "Exceeds the statutory ceiling of 1.1x rent (¥{full}). Management fee cannot be included.",
     "note_brokerage_mgmt": "Looks calculated on (rent + mgmt fee). Statutory cap applies to rent only (¥{half} principle / ¥{full} max).",
     "note_brokerage_consent": "Above 0.55x principle (¥{half}). Charging up to ¥{full} requires tenant's prior consent under Brokerage Act.",
@@ -1214,6 +1353,7 @@ const messages = {
     "clear": "クリア",
     "undo": "元に戻す",
     "clearedHint": "見積金額をクリアしました。",
+    "sampleLoadedHint": "東京1Kのサンプル見積りを読み込みました。",
     "loadSample": "サンプル",
     "checkUpdate": "更新を確認してインストール",
     "checking": "確認中…",
@@ -1225,7 +1365,7 @@ const messages = {
     "mgmtFee": "管理費・共益費",
     "capHint": "宅建業法第46条の報酬上限目安：原則 0.55ヶ月分 = ¥{half} ／ 事前承諾あり上限 1.1ヶ月分 = ¥{full}（管理費は基準外）",
     "quoteItemsTitle": "初期費用見積りの明細",
-    "itemsSummary": "要注意 {flagged}件 · 交渉文に {selected}件選択",
+    "itemsSummary": "要注意 {flagged}件 · メール反映 {selected}件",
     "customLabelPlaceholder": "追加項目名（例：町内会費・口座手数料）",
     "catJunk": "不要・付帯疑い",
     "catNegotiable": "交渉・確認可",
@@ -1233,7 +1373,7 @@ const messages = {
     "addItem": "追加",
     "quoteTotalLabel": "見積合計",
     "savingsLabel": "見直し・交渉目安",
-    "targetLabel": "交渉後の目標目安",
+    "targetLabel": "見直し後の目安",
     "verdictNoData": "見積書の金額を入力するか、「サンプル」を押して東京1Kの典型例を試算できます。",
     "verdictClean": "入力された項目には明確な不要付帯や法定上限超過は見当たりません。",
     "verdictFound": "不要・上限超過の疑い {junk}件、交渉・確認可能 {neg}件を検出しました（見直し目安：¥{savings}）。",
@@ -1244,8 +1384,11 @@ const messages = {
     "propertyLabel": "物件名（任意・端末内のみ保存）",
     "propertyPlaceholder": "例：○○マンション 203号室",
     "copyEmail": "メール文をコピー",
-    "shareTool": "共有",
+    "mobileCopyEmail": "メールをコピー",
+    "mobileJumpEmail": "交渉メールへ移動",
+    "shareTool": "このツールを共有",
     "copiedToast": "メール文をコピーしました",
+    "copyFailedToast": "自動コピーできませんでした。テキストを選択してコピーしてください。",
     "sharedToast": "共有しました",
     "copiedLinkToast": "ツールURLをコピーしました",
     "sampleToast": "サンプル見積りを読み込みました",
@@ -1253,7 +1396,8 @@ const messages = {
     "errorFallback": "端末内の処理で予期しないエラーが発生しました。",
     "resetApp": "初期化して再読み込み",
     "negInclude": "交渉に入れる",
-    "negIncluded": "交渉対象",
+    "negIncluded": "✓ 交渉対象",
+    "editAmount": "金額を入力",
     "removeItem": "追加項目を削除",
     "statusOvercap": "法定上限超過",
     "statusJunk": "削除交渉推奨",
@@ -1292,6 +1436,7 @@ const messages = {
     "item_advance_rent_name": "前家賃・日割り家賃",
     "item_advance_rent_sub": "契約期間の実費賃料",
     "note_zero": "請求なし（¥0）",
+    "note_brokerage_no_rent": "法定上限（0.55ヶ月／1.1ヶ月）を判定するため、上の家賃を入力してください。",
     "note_brokerage_overcap": "宅建業法の法定上限（家賃1.1ヶ月分＝¥{full}）を超過しています。管理費は計算基準に含められません。",
     "note_brokerage_mgmt": "「家賃＋管理費」を基準に計算されている可能性があります。法令上の上限基準は家賃のみ（原則¥{half}／最大¥{full}）です。",
     "note_brokerage_consent": "原則の0.55ヶ月分（¥{half}）を上回っています。1.1ヶ月分（¥{full}）まで請求するには入居前の明確な承諾が必要です。",
@@ -1437,6 +1582,22 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   let undoSnapshot = null;
   let undoTimer = null;
   let toastTimer = null;
+  const expandedZeroIds = new Set();
+
+  function showUndoBar(hintKey) {
+    const bar = el('undoBar');
+    const txt = el('undoText');
+    if (txt) {
+      txt.dataset.text = hintKey;
+      txt.textContent = dict()[hintKey] || '';
+    }
+    if (bar) bar.hidden = false;
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(() => {
+      if (bar) bar.hidden = true;
+      undoSnapshot = null;
+    }, 8000);
+  }
 
   // Global error escape hatch
   const errorBanner = el('errorBanner');
@@ -1471,8 +1632,20 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     if (!toast) return;
     toast.textContent = text;
     toast.hidden = false;
+    try {
+      if (typeof toast.showPopover === 'function' && !toast.matches(':popover-open')) {
+        toast.showPopover();
+      }
+    } catch {}
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { toast.hidden = true; }, 1800);
+    toastTimer = setTimeout(() => {
+      try {
+        if (typeof toast.hidePopover === 'function' && toast.matches(':popover-open')) {
+          toast.hidePopover();
+        }
+      } catch {}
+      toast.hidden = true;
+    }, 1800);
   }
 
   // Audit classification engine
@@ -1494,7 +1667,14 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
 
     switch (item.id) {
       case 'brokerage': {
-        if (rent > 0 && amount > fullCap) {
+        if (rent <= 0) {
+          return {
+            status: 'negotiable',
+            savings: 0,
+            note: t.note_brokerage_no_rent
+          };
+        }
+        if (amount > fullCap) {
           const mgmtFull = Math.round(baseTotal * 1.1);
           const nearMgmt = mgmt > 0 && Math.abs(amount - mgmtFull) <= 100;
           return {
@@ -1505,7 +1685,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
               : formatTemplate(t.note_brokerage_overcap, { full: fmtYen(fullCap).slice(1) })
           };
         }
-        if (rent > 0 && amount > halfCap) {
+        if (amount > halfCap) {
           const mgmtHalf = Math.round(baseTotal * 0.55);
           const nearMgmtHalf = mgmt > 0 && Math.abs(amount - mgmtHalf) <= 100;
           return {
@@ -1558,7 +1738,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
         if (amount > 50000) {
           return { status: 'negotiable', savings: Math.max(0, amount - 38500), note: t.note_cleaning_high };
         }
-        return { status: 'negotiable', savings: 0, note: t.note_cleaning_ok };
+        return { status: 'ok', savings: 0, note: t.note_cleaning_ok };
       case 'advance_rent':
       default:
         return { status: 'ok', savings: 0, note: t.note_advance_rent };
@@ -1633,6 +1813,8 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
         } else if (item.id === 'disinfection' || item.id === 'support24' || item.id === 'admin' || item.customType === 'junk') {
           if (firm && item.id === 'admin') {
             lines.push(`・${name}（現在 ${amt}）：仲介手数料とは別の事務手数料等の法的根拠を確認したく、任意付帯であれば外していただくことは可能でしょうか。`);
+          } else if (firm) {
+            lines.push(`・${name}（現在 ${amt}）：宅地建物取引業法上、媒介報酬とは別の任意付帯サービスと認識しております。契約必須条件でなければ外していただくことは可能でしょうか。`);
           } else {
             lines.push(`・${name}（現在 ${amt}）：任意の付帯オプションであれば、今回は外していただくことは可能でしょうか。`);
           }
@@ -1643,11 +1825,23 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
             lines.push(`・${name}（現在 ${amt}）：オーナー様側でのご負担または任意で外すことは可能でしょうか。`);
           }
         } else if (item.id === 'fire_insurance') {
-          lines.push(`・${name}（現在 ${amt}）：同等補償内容の火災保険へ個人で加入する形（または安価なプランへの変更）をご相談できますでしょうか。`);
+          if (firm) {
+            lines.push(`・${name}（現在 ${amt}）：保険業法および独占禁止法の趣旨に照らし、同等補償内容の火災保険へ個人で加入する形（持ち込み）をご相談できますでしょうか。`);
+          } else {
+            lines.push(`・${name}（現在 ${amt}）：同等補償内容の火災保険へ個人で加入する形（または安価なプランへの変更）をご相談できますでしょうか。`);
+          }
         } else if (item.id === 'reikin') {
-          lines.push(`・${name}（現在 ${amt}）：長期入居を希望しており、減額または礼金なしでのご相談は可能でしょうか。`);
+          if (firm) {
+            lines.push(`・${name}（現在 ${amt}）：法的義務のない慣習的費用と承知しておりますが、長期入居を前提に減額または礼金なしでのご調整は可能でしょうか。`);
+          } else {
+            lines.push(`・${name}（現在 ${amt}）：長期入居を希望しており、減額または礼金なしでのご相談は可能でしょうか。`);
+          }
         } else if (item.id === 'guarantor') {
-          lines.push(`・${name}（現在 ${amt}）：初回保証料率の低いプランが選択可能かご確認いただけますでしょうか。`);
+          if (firm) {
+            lines.push(`・${name}（現在 ${amt}）：保証委託契約の初回保証料について、より低料率のプランや他社保証の選択余地があるかご確認いただけますでしょうか。`);
+          } else {
+            lines.push(`・${name}（現在 ${amt}）：初回保証料率の低いプランが選択可能かご確認いただけますでしょうか。`);
+          }
         } else {
           lines.push(`・${name}（現在 ${amt}）：条件や減額・見直しの余地があるかご相談させていただけますでしょうか。`);
         }
@@ -1696,7 +1890,43 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       }
       if (item.negotiate && item.amount > 0) {
         selectedCount++;
-        potentialSavings += result.savings > 0 ? result.savings : item.amount;
+        potentialSavings += result.savings;
+      }
+
+      const { name, sub } = itemDisplayName(item, t);
+      const isCompactZero = item.amount === 0 && !item.custom && !expandedZeroIds.has(item.id);
+      if (isCompactZero) {
+        const row = document.createElement('div');
+        row.className = 'quote-row is-zero-compact';
+        row.dataset.status = 'ok';
+        const nameWrap = document.createElement('div');
+        nameWrap.className = 'row-name-wrap';
+        const titleEl = document.createElement('span');
+        titleEl.className = 'row-title';
+        titleEl.textContent = name;
+        nameWrap.append(titleEl);
+        if (sub) {
+          const subEl = document.createElement('span');
+          subEl.className = 'row-sub';
+          subEl.textContent = sub;
+          nameWrap.append(subEl);
+        }
+        const expandBtn = document.createElement('button');
+        expandBtn.type = 'button';
+        expandBtn.className = 'zero-expand-btn';
+        expandBtn.textContent = t.editAmount;
+        expandBtn.onclick = () => {
+          expandedZeroIds.add(item.id);
+          renderAll();
+          const target = list.querySelector(`input[data-item-input="${item.id}"]`);
+          if (target) {
+            target.focus();
+            target.select();
+          }
+        };
+        row.append(nameWrap, expandBtn);
+        list.append(row);
+        continue;
       }
 
       const row = document.createElement('div');
@@ -1707,7 +1937,6 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       top.className = 'row-top';
       const nameWrap = document.createElement('div');
       nameWrap.className = 'row-name-wrap';
-      const { name, sub } = itemDisplayName(item, t);
       const titleEl = document.createElement('span');
       titleEl.className = 'row-title';
       titleEl.textContent = name;
@@ -1740,17 +1969,32 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       input.value = String(item.amount || 0);
       input.setAttribute('aria-label', name);
       input.dataset.itemInput = item.id;
+      input.onfocus = () => { input.select(); };
       input.oninput = () => {
-        const val = parseYen(input.value);
+        const prevAmount = item.amount;
+        const rawTrim = String(input.value || '').trim();
+        const val = parseYen(rawTrim);
         item.amount = val;
-        if (val > 0 && (item.id === 'disinfection' || item.id === 'support24' || item.id === 'admin' || item.customType === 'junk')) {
-          item.negotiate = true;
+        if (rawTrim !== '') input.value = String(val);
+        if (val > 0) {
+          expandedZeroIds.delete(item.id);
+          const nextAudit = auditItem(item, state.rent, state.mgmt, dict());
+          if (
+            (prevAmount === 0 && (nextAudit.status === 'junk' || nextAudit.status === 'overcap' || item.id === 'key_exchange')) ||
+            nextAudit.status === 'overcap'
+          ) {
+            item.negotiate = true;
+          }
         }
         saveState();
         updateTotalsAndNotes(row, item);
       };
       input.onblur = () => {
         input.value = String(item.amount || 0);
+        if (item.amount === 0 && !item.custom) {
+          expandedZeroIds.delete(item.id);
+          renderAll();
+        }
       };
       yenBox.append(prefix, input);
 
@@ -1831,7 +2075,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
       }
       if (item.negotiate && item.amount > 0) {
         selectedCount++;
-        potentialSavings += result.savings > 0 ? result.savings : item.amount;
+        potentialSavings += result.savings;
       }
     }
     updateSummaryOutputs(audited, total, potentialSavings, flaggedSavings, junkCount, negCount, selectedCount);
@@ -1844,6 +2088,8 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     el('totalOut').textContent = fmtYen(total);
     el('savingsOut').textContent = fmtYen(displaySavings);
     el('targetOut').textContent = fmtYen(target);
+    if (el('mobileSavingsOut')) el('mobileSavingsOut').textContent = fmtYen(displaySavings);
+    if (el('mobileJumpBtn')) el('mobileJumpBtn').setAttribute('aria-label', t.mobileJumpEmail);
     el('itemsMeta').textContent = formatTemplate(t.itemsSummary, {
       flagged: junkCount + negCount,
       selected: selectedCount
@@ -1920,15 +2166,21 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   mgmtInput.value = String(state.mgmt);
   propertyInput.value = state.property;
 
+  rentInput.onfocus = () => { rentInput.select(); };
   rentInput.oninput = () => {
-    state.rent = parseYen(rentInput.value);
+    const rawTrim = String(rentInput.value || '').trim();
+    state.rent = parseYen(rawTrim);
+    if (rawTrim !== '') rentInput.value = String(state.rent);
     saveState();
     renderAll();
   };
   rentInput.onblur = () => { rentInput.value = String(state.rent); };
 
+  mgmtInput.onfocus = () => { mgmtInput.select(); };
   mgmtInput.oninput = () => {
-    state.mgmt = parseYen(mgmtInput.value);
+    const rawTrim = String(mgmtInput.value || '').trim();
+    state.mgmt = parseYen(rawTrim);
+    if (rawTrim !== '') mgmtInput.value = String(state.mgmt);
     saveState();
     renderAll();
   };
@@ -1965,8 +2217,8 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   };
 
   el('sampleBtn').onclick = () => {
-    undoSnapshot = null;
-    el('undoBar').hidden = true;
+    undoSnapshot = { ...state, items: state.items.map(item => ({ ...item })) };
+    expandedZeroIds.clear();
     state = SAMPLE_PRESET();
     rentInput.value = String(state.rent);
     mgmtInput.value = String(state.mgmt);
@@ -1974,11 +2226,13 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     syncToneButtons();
     saveState();
     renderAll();
+    showUndoBar('sampleLoadedHint');
     showToast(dict().sampleToast);
   };
 
   el('clearBtn').onclick = () => {
     undoSnapshot = { ...state, items: state.items.map(item => ({ ...item })) };
+    expandedZeroIds.clear();
     state.rent = 0;
     state.mgmt = 0;
     state.property = '';
@@ -1991,12 +2245,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     propertyInput.value = '';
     saveState();
     renderAll();
-    el('undoBar').hidden = false;
-    clearTimeout(undoTimer);
-    undoTimer = setTimeout(() => {
-      el('undoBar').hidden = true;
-      undoSnapshot = null;
-    }, 8000);
+    showUndoBar('clearedHint');
   };
 
   el('undoBtn').onclick = () => {
@@ -2059,11 +2308,22 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     }
   }
 
-  el('copyEmailBtn').onclick = async () => {
+  async function handleCopyEmail() {
     const emailText = el('emailPreview').value;
-    await copyTextSafe(emailText);
-    showToast(dict().copiedToast);
-  };
+    const ok = await copyTextSafe(emailText);
+    showToast(ok ? dict().copiedToast : dict().copyFailedToast);
+  }
+
+  el('copyEmailBtn').onclick = handleCopyEmail;
+  if (el('mobileCopyBtn')) el('mobileCopyBtn').onclick = handleCopyEmail;
+  if (el('mobileJumpBtn')) {
+    el('mobileJumpBtn').onclick = () => {
+      const target = el('emailCard') || el('emailPreview');
+      if (target && typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    };
+  }
 
   el('shareBtn').onclick = async () => {
     const shareUrl = location.protocol === 'file:' ? 'https://peterkuo.github.io/jp-rent-audit/' : (location.origin + location.pathname);
@@ -2077,8 +2337,8 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
         if (err && err.name === 'AbortError') return;
       }
     }
-    await copyTextSafe(shareUrl);
-    showToast(t.copiedLinkToast);
+    const ok = await copyTextSafe(shareUrl);
+    showToast(ok ? t.copiedLinkToast : t.copyFailedToast);
   };
 
   el('help').onclick = () => dialog.showModal();
