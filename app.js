@@ -12,6 +12,14 @@
     return String(str || '').replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : ''));
   }
 
+  function parseRent(value) {
+    const text = String(value ?? '').trim().replace(/[０-９，]/g,
+      ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
+    if (!/^(?:[0-9]+|[1-9][0-9]{0,2}(?:,[0-9]{3})+)$/.test(text)) return null;
+    const yen = Number(text.replaceAll(',', ''));
+    return yen <= 99999999 ? yen : null;
+  }
+
   function parseYen(raw) {
     const normalized = String(raw ?? '')
       .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
@@ -51,7 +59,7 @@
   function normalizeState(raw) {
     const base = SAMPLE_PRESET();
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
-    const rent = Number.isFinite(Number(raw.rent)) ? Math.min(99999999, Math.max(0, Math.round(Number(raw.rent)))) : base.rent;
+    const rent = Object.hasOwn(raw, 'rent') ? parseRent(raw.rent) : base.rent;
     const mgmt = Number.isFinite(Number(raw.mgmt)) ? Math.min(99999999, Math.max(0, Math.round(Number(raw.mgmt)))) : base.mgmt;
     const property = typeof raw.property === 'string' ? raw.property.slice(0, 60) : '';
     const tone = raw.tone === 'firm' ? 'firm' : 'soft';
@@ -381,6 +389,21 @@
   function renderAll() {
     const t = dict();
     const list = el('quoteList');
+    const invalid = state.rent === null;
+    el('rentInput').setAttribute('aria-invalid', String(invalid));
+    for (const id of ['copyEmailBtn', 'mobileCopyBtn', 'emailPreview']) {
+      if (el(id)) el(id).disabled = invalid;
+    }
+    el('addItemForm').hidden = invalid;
+    if (invalid) {
+      el('capHint').textContent = t.rentError;
+      list.replaceChildren();
+      for (const id of ['itemsMeta', 'totalOut', 'savingsOut', 'targetOut', 'mobileSavingsOut', 'verdictSummary']) {
+        if (el(id)) el(id).textContent = '—';
+      }
+      el('emailPreview').value = '';
+      return;
+    }
     const audited = state.items.map(item => ({ item, result: auditItem(item, state.rent, state.mgmt, t) }));
 
     // Cap hint
@@ -684,19 +707,16 @@
   const rentInput = el('rentInput');
   const mgmtInput = el('mgmtInput');
   const propertyInput = el('propertyInput');
-  rentInput.value = String(state.rent);
+  rentInput.value = String(state.rent ?? '');
   mgmtInput.value = String(state.mgmt);
   propertyInput.value = state.property;
 
   rentInput.onfocus = () => { rentInput.select(); };
   rentInput.oninput = () => {
-    const rawTrim = String(rentInput.value || '').trim();
-    state.rent = parseYen(rawTrim);
-    if (rawTrim !== '') rentInput.value = String(state.rent);
+    state.rent = parseRent(rentInput.value);
     saveState();
     renderAll();
   };
-  rentInput.onblur = () => { rentInput.value = String(state.rent); };
 
   mgmtInput.onfocus = () => { mgmtInput.select(); };
   mgmtInput.oninput = () => {
@@ -711,6 +731,7 @@
   propertyInput.oninput = () => {
     state.property = propertyInput.value.slice(0, 60);
     saveState();
+    if (state.rent === null) return;
     const t = dict();
     const audited = state.items.map(item => ({ item, result: auditItem(item, state.rent, state.mgmt, t) }));
     el('emailPreview').value = buildJapaneseEmail(audited);
@@ -776,7 +797,7 @@
     undoSnapshot = null;
     clearTimeout(undoTimer);
     el('undoBar').hidden = true;
-    rentInput.value = String(state.rent);
+    rentInput.value = String(state.rent ?? '');
     mgmtInput.value = String(state.mgmt);
     propertyInput.value = state.property;
     syncToneButtons();
@@ -831,6 +852,7 @@
   }
 
   async function handleCopyEmail() {
+    if (state.rent === null) return;
     const emailText = el('emailPreview').value;
     const ok = await copyTextSafe(emailText);
     showToast(ok ? dict().copiedToast : dict().copyFailedToast);

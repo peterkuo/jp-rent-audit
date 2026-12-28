@@ -1028,7 +1028,7 @@ pre {
               <span data-text="monthlyRent">Monthly Rent (家賃)</span>
               <div class="yen-box">
                 <span class="yen-prefix" aria-hidden="true">¥</span>
-                <input id="rentInput" type="text" inputmode="numeric" autocomplete="off" value="85000">
+                <input id="rentInput" type="text" inputmode="numeric" autocomplete="off" value="85000" aria-describedby="capHint">
               </div>
             </label>
             <label class="field" for="mgmtInput">
@@ -1039,7 +1039,7 @@ pre {
               </div>
             </label>
           </div>
-          <p id="capHint" class="cap-hint"></p>
+          <p id="capHint" class="cap-hint" aria-live="polite"></p>
         </div>
 
         <div class="card items-card">
@@ -1181,7 +1181,7 @@ SOFTWARE.</pre></details>
     </footer>
   </dialog>
 <script>
-const RELEASE = 'v003';
+const RELEASE = 'v004';
 </script>
 <script>
 'use strict';
@@ -1228,6 +1228,7 @@ const messages = {
     "rentBasisTitle": "Monthly Rent Basis (Japan)",
     "monthlyRent": "Monthly Rent (家賃)",
     "mgmtFee": "Mgmt / Common Fee (管理費)",
+    "rentError": "Enter whole yen from 0 to 99,999,999. Use commas only for thousands.",
     "capHint": "Brokerage cap (Real Estate Brokerage Act Art. 46): principle 0.55x rent = ¥{half} | max with prior consent 1.1x = ¥{full} (excl. mgmt fee).",
     "quoteItemsTitle": "Move-In Quote Items",
     "itemsSummary": "{flagged} flagged · {selected} in email",
@@ -1364,6 +1365,7 @@ const messages = {
     "rentBasisTitle": "月額賃料の基準（日本国内賃貸）",
     "monthlyRent": "家賃（月額）",
     "mgmtFee": "管理費・共益費",
+    "rentError": "家賃は0～99,999,999円の整数で入力してください。カンマは3桁区切りで使えます。",
     "capHint": "宅建業法第46条の報酬上限目安：原則 0.55ヶ月分 = ¥{half} ／ 事前承諾あり上限 1.1ヶ月分 = ¥{full}（管理費は基準外）",
     "quoteItemsTitle": "初期費用見積りの明細",
     "itemsSummary": "要注意 {flagged}件 · メール反映 {selected}件",
@@ -1491,6 +1493,14 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     return String(str || '').replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : ''));
   }
 
+  function parseRent(value) {
+    const text = String(value ?? '').trim().replace(/[０-９，]/g,
+      ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
+    if (!/^(?:[0-9]+|[1-9][0-9]{0,2}(?:,[0-9]{3})+)$/.test(text)) return null;
+    const yen = Number(text.replaceAll(',', ''));
+    return yen <= 99999999 ? yen : null;
+  }
+
   function parseYen(raw) {
     const normalized = String(raw ?? '')
       .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
@@ -1530,7 +1540,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   function normalizeState(raw) {
     const base = SAMPLE_PRESET();
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
-    const rent = Number.isFinite(Number(raw.rent)) ? Math.min(99999999, Math.max(0, Math.round(Number(raw.rent)))) : base.rent;
+    const rent = Object.hasOwn(raw, 'rent') ? parseRent(raw.rent) : base.rent;
     const mgmt = Number.isFinite(Number(raw.mgmt)) ? Math.min(99999999, Math.max(0, Math.round(Number(raw.mgmt)))) : base.mgmt;
     const property = typeof raw.property === 'string' ? raw.property.slice(0, 60) : '';
     const tone = raw.tone === 'firm' ? 'firm' : 'soft';
@@ -1860,6 +1870,21 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   function renderAll() {
     const t = dict();
     const list = el('quoteList');
+    const invalid = state.rent === null;
+    el('rentInput').setAttribute('aria-invalid', String(invalid));
+    for (const id of ['copyEmailBtn', 'mobileCopyBtn', 'emailPreview']) {
+      if (el(id)) el(id).disabled = invalid;
+    }
+    el('addItemForm').hidden = invalid;
+    if (invalid) {
+      el('capHint').textContent = t.rentError;
+      list.replaceChildren();
+      for (const id of ['itemsMeta', 'totalOut', 'savingsOut', 'targetOut', 'mobileSavingsOut', 'verdictSummary']) {
+        if (el(id)) el(id).textContent = '—';
+      }
+      el('emailPreview').value = '';
+      return;
+    }
     const audited = state.items.map(item => ({ item, result: auditItem(item, state.rent, state.mgmt, t) }));
 
     // Cap hint
@@ -2163,19 +2188,16 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   const rentInput = el('rentInput');
   const mgmtInput = el('mgmtInput');
   const propertyInput = el('propertyInput');
-  rentInput.value = String(state.rent);
+  rentInput.value = String(state.rent ?? '');
   mgmtInput.value = String(state.mgmt);
   propertyInput.value = state.property;
 
   rentInput.onfocus = () => { rentInput.select(); };
   rentInput.oninput = () => {
-    const rawTrim = String(rentInput.value || '').trim();
-    state.rent = parseYen(rawTrim);
-    if (rawTrim !== '') rentInput.value = String(state.rent);
+    state.rent = parseRent(rentInput.value);
     saveState();
     renderAll();
   };
-  rentInput.onblur = () => { rentInput.value = String(state.rent); };
 
   mgmtInput.onfocus = () => { mgmtInput.select(); };
   mgmtInput.oninput = () => {
@@ -2190,6 +2212,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   propertyInput.oninput = () => {
     state.property = propertyInput.value.slice(0, 60);
     saveState();
+    if (state.rent === null) return;
     const t = dict();
     const audited = state.items.map(item => ({ item, result: auditItem(item, state.rent, state.mgmt, t) }));
     el('emailPreview').value = buildJapaneseEmail(audited);
@@ -2255,7 +2278,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
     undoSnapshot = null;
     clearTimeout(undoTimer);
     el('undoBar').hidden = true;
-    rentInput.value = String(state.rent);
+    rentInput.value = String(state.rent ?? '');
     mgmtInput.value = String(state.mgmt);
     propertyInput.value = state.property;
     syncToneButtons();
@@ -2310,6 +2333,7 @@ if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, d
   }
 
   async function handleCopyEmail() {
+    if (state.rent === null) return;
     const emailText = el('emailPreview').value;
     const ok = await copyTextSafe(emailText);
     showToast(ok ? dict().copiedToast : dict().copyFailedToast);

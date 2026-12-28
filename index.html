@@ -66,7 +66,7 @@
               <span data-text="monthlyRent">Monthly Rent (家賃)</span>
               <div class="yen-box">
                 <span class="yen-prefix" aria-hidden="true">¥</span>
-                <input id="rentInput" type="text" inputmode="numeric" autocomplete="off" value="85000">
+                <input id="rentInput" type="text" inputmode="numeric" autocomplete="off" value="85000" aria-describedby="capHint">
               </div>
             </label>
             <label class="field" for="mgmtInput">
@@ -77,7 +77,7 @@
               </div>
             </label>
           </div>
-          <p id="capHint" class="cap-hint"></p>
+          <p id="capHint" class="cap-hint" aria-live="polite"></p>
         </div>
 
         <div class="card items-card">
