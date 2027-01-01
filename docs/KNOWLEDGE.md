@@ -40,3 +40,4 @@
 ## 📥 第四層：近期討論收件區（待壓縮）
 
 - `2026-12-25`｜完成 `jp-rent-audit` `v001 · Beta` 首版實作與自動化驗收。
+- `2027-01-01`｜完成 A 軌 `calculator-kit` v1.2 同位取代（`v005`）：單一 BigInt DAG 引擎（`descriptor.json` / `calc-kit.js` / `calc-descriptor.js` / `calc.js`）、`LAW_META` + `reviewDue: 2027-01-01` 黃條、事前承諾 1.1× 勾選框、全面嚴格金額解析（`JP-RENT-AUDIT-P0-001` 擴展至管理費與明細欄）、`v1 ↔ v2` 無損遷移鏡像與雙向回退演練、1,212 組三方對拍零差異、`verify.mjs` 22/22、`stability-lint --strict` 0/0、`stability-smoke` 8/8、雙端截圖自評 92/100。

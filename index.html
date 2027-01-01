@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html data-region="JP" lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -17,6 +17,9 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc-kit.js"></script>
+  <script defer src="./calc-descriptor.js"></script>
+  <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
@@ -35,7 +38,7 @@
         </span>
       </div>
       <div class="header-controls">
-        <select id="language" aria-label="Language"></select>
+
         <button id="help" type="button" aria-label="Help" aria-haspopup="dialog">?</button>
       </div>
     </header>
@@ -43,6 +46,10 @@
     <div id="errorBanner" class="error-banner" role="alert" hidden>
       <span data-text="errorFallback">Something went wrong locally.</span>
       <button id="resetAppBtn" type="button" data-text="resetApp">Reset &amp; Reload</button>
+    </div>
+
+    <div id="lawReviewBanner" class="law-review-banner" role="status" hidden>
+      <span id="lawReviewText"></span>
     </div>
 
     <div class="workspace">
@@ -78,6 +85,10 @@
             </label>
           </div>
           <p id="capHint" class="cap-hint" aria-live="polite"></p>
+          <label class="consent-row" for="priorConsentCheck">
+            <input id="priorConsentCheck" type="checkbox">
+            <span data-text="priorConsentLabel">Prior consent given for 1.0 mo brokerage (cap 1.1×)</span>
+          </label>
         </div>
 
         <div class="card items-card">
@@ -172,6 +183,7 @@
       <h2 id="guide" data-text="help">Help</h2>
       <button id="close" aria-label="Close">×</button>
     </form>
+    <select id="language" aria-label="Language"></select>
 
     <div class="help-share-row">
       <button id="shareBtn" type="button" class="btn-secondary help-share-btn">
@@ -212,7 +224,7 @@
     <footer>
       <p data-text="author"></p>
       <div class="footer-links">
-        <a id="otherApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">Explore TaiOne’s other apps ↗</a>
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="otherApps">Explore TaiOne’s other apps ↗</a>
         <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=jp-rent-audit&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
         <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
       </div>

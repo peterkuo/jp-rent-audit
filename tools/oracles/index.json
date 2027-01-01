@@ -1,0 +1,683 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "jp-rent-audit",
+  "cases": [
+    {
+      "id": "JP-LAW-01-DEFAULT-OVERCHARGE-100K",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "jp-takken-2019-2026",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S1:MLIT-Art46",
+        "docs/LAW-SPEC.md#Case-1"
+      ],
+      "input": {
+        "monthlyRentJpy": "100000",
+        "priorConsentForFullMonth": false,
+        "chargedBrokerageInclTaxJpy": "110000"
+      },
+      "expected": {
+        "legalMaxBrokerageJpy": "55000",
+        "overchargeJpy": "55000",
+        "isCompliant": false,
+        "brokerageStatus": "negotiable",
+        "brokerageSavingsJpy": "55000"
+      },
+      "derivation": [
+        "Default residential tenant cap without prior consent = 0.5 month * 1.10 (10% consumption tax) = 0.55 * 100,000 = JPY 55,000",
+        "Overcharge = max(0, 110,000 - 55,000) = JPY 55,000; isCompliant = false",
+        "110,000 <= 1.10 * 100,000 = 110,000 so status is negotiable (consent required), savings = 55,000"
+      ]
+    },
+    {
+      "id": "JP-LAW-02-DEFAULT-COMPLIANT-100K",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "jp-takken-2019-2026",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S1:MLIT-Art46",
+        "docs/LAW-SPEC.md#Case-2"
+      ],
+      "input": {
+        "monthlyRentJpy": "100000",
+        "priorConsentForFullMonth": false,
+        "chargedBrokerageInclTaxJpy": "55000"
+      },
+      "expected": {
+        "legalMaxBrokerageJpy": "55000",
+        "overchargeJpy": "0",
+        "isCompliant": true,
+        "brokerageStatus": "ok",
+        "brokerageSavingsJpy": "0"
+      },
+      "derivation": [
+        "Default cap = 0.55 * 100,000 = JPY 55,000",
+        "Charged JPY 55,000 <= 55,000 -> overcharge = 0, isCompliant = true, status = ok"
+      ]
+    },
+    {
+      "id": "JP-LAW-03-CONSENT-COMPLIANT-100K",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "jp-takken-2019-2026",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S1:MLIT-Art46",
+        "docs/LAW-SPEC.md#Case-3"
+      ],
+      "input": {
+        "monthlyRentJpy": "100000",
+        "priorConsentForFullMonth": true,
+        "chargedBrokerageInclTaxJpy": "110000"
+      },
+      "expected": {
+        "legalMaxBrokerageJpy": "110000",
+        "overchargeJpy": "0",
+        "isCompliant": true,
+        "brokerageStatus": "ok",
+        "brokerageSavingsJpy": "0"
+      },
+      "derivation": [
+        "With explicit prior consent, tenant cap = 1.0 month * 1.10 = JPY 110,000",
+        "Charged JPY 110,000 <= 110,000 -> overcharge = 0, isCompliant = true, status = ok"
+      ]
+    },
+    {
+      "id": "JP-LAW-04-CONSENT-OVERCAP-100K",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "jp-takken-2019-2026",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S2:Takken-Art46",
+        "docs/LAW-SPEC.md#Case-4"
+      ],
+      "input": {
+        "monthlyRentJpy": "100000",
+        "priorConsentForFullMonth": true,
+        "chargedBrokerageInclTaxJpy": "120000"
+      },
+      "expected": {
+        "legalMaxBrokerageJpy": "110000",
+        "overchargeJpy": "10000",
+        "isCompliant": false,
+        "brokerageStatus": "overcap",
+        "brokerageSavingsJpy": "10000"
+      },
+      "derivation": [
+        "Absolute statutory ceiling (even with prior consent) = 1.10 * 100,000 = JPY 110,000",
+        "Charged JPY 120,000 exceeds ceiling by 120,000 - 110,000 = JPY 10,000 -> isCompliant = false, status = overcap"
+      ]
+    },
+    {
+      "id": "JP-LAW-05-DEFAULT-EXACT-85K",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "jp-takken-2019-2026",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S1:MLIT-Art46",
+        "docs/LAW-SPEC.md#Case-5"
+      ],
+      "input": {
+        "monthlyRentJpy": "85000",
+        "priorConsentForFullMonth": false,
+        "chargedBrokerageInclTaxJpy": "46750"
+      },
+      "expected": {
+        "halfCapJpy": "46750",
+        "fullCapJpy": "93500",
+        "legalMaxBrokerageJpy": "46750",
+        "overchargeJpy": "0",
+        "isCompliant": true,
+        "brokerageStatus": "ok"
+      },
+      "derivation": [
+        "0.55 * 85,000 = 46,750 exact integer yen; 1.10 * 85,000 = 93,500 exact",
+        "Charged JPY 46,750 <= 46,750 -> overcharge = 0, isCompliant = true, status = ok"
+      ]
+    },
+    {
+      "id": "JP-MGMT-BASE-OVERCAP-99K",
+      "kind": "historical-regression",
+      "origin": "historical-regression",
+      "ruleVersion": "jp-takken-2019-2026",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S2:Takken-Art46",
+        "jp-rent-audit/tools/verify.mjs"
+      ],
+      "input": {
+        "monthlyRentJpy": "85000",
+        "mgmtFeeJpy": "5000",
+        "priorConsentForFullMonth": false,
+        "chargedBrokerageInclTaxJpy": "99000"
+      },
+      "expected": {
+        "halfCapJpy": "46750",
+        "fullCapJpy": "93500",
+        "mgmtFullCapJpy": "99000",
+        "nearMgmtFull": true,
+        "brokerageStatus": "overcap",
+        "overchargeJpy": "52250",
+        "brokerageSavingsJpy": "52250"
+      },
+      "derivation": [
+        "Statutory cap excludes management fee: halfCap = 46,750, fullCap = 93,500",
+        "(85,000 + 5,000) * 1.10 = 99,000 -> |99,000 - 99,000| = 0 <= 100 -> nearMgmtFull = true",
+        "99,000 > 93,500 -> overcap; without prior consent, savings vs default cap = 99,000 - 46,750 = 52,250"
+      ]
+    },
+    {
+      "id": "JP-MGMT-BASE-HALF-49500",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "jp-takken-2019-2026",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S1:MLIT-Art46",
+        "docs/KNOWLEDGE.md"
+      ],
+      "input": {
+        "monthlyRentJpy": "85000",
+        "mgmtFeeJpy": "5000",
+        "priorConsentForFullMonth": false,
+        "chargedBrokerageInclTaxJpy": "49500"
+      },
+      "expected": {
+        "mgmtHalfCapJpy": "49500",
+        "nearMgmtHalf": true,
+        "nearMgmtFull": false,
+        "brokerageStatus": "negotiable",
+        "overchargeJpy": "2750"
+      },
+      "derivation": [
+        "(85,000 + 5,000) * 0.55 = 49,500 -> nearMgmtHalf = true",
+        "Statutory 0.55x rent cap = 46,750 -> overcharge = 49,500 - 46,750 = 2,750, status = negotiable"
+      ]
+    },
+    {
+      "id": "JP-TOKYO-1K-SAMPLE-85K",
+      "kind": "normal",
+      "origin": "historical-regression",
+      "ruleVersion": "jp-takken-2019-2026",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S1:MLIT-Art46",
+        "jp-rent-audit/tools/verify.mjs"
+      ],
+      "input": {
+        "monthlyRentJpy": "85000",
+        "mgmtFeeJpy": "5000",
+        "priorConsentForFullMonth": false,
+        "chargedBrokerageInclTaxJpy": "93500",
+        "disinfectionJpy": "22000",
+        "support24Jpy": "16500",
+        "adminJpy": "11000",
+        "keyExchangeJpy": "22000",
+        "fireInsuranceJpy": "22000",
+        "reikinJpy": "85000",
+        "shikikinJpy": "85000",
+        "guarantorJpy": "45000",
+        "cleaningJpy": "38500",
+        "advanceRentJpy": "90000"
+      },
+      "expected": {
+        "standardTotalJpy": "530500",
+        "standardFlaggedSavingsJpy": "215250",
+        "brokerageStatus": "negotiable",
+        "brokerageSavingsJpy": "46750",
+        "disinfectionStatus": "junk",
+        "support24Status": "junk",
+        "adminStatus": "junk",
+        "keyExchangeStatus": "negotiable",
+        "fireInsuranceStatus": "negotiable",
+        "fireInsuranceSavingsJpy": "12000",
+        "reikinStatus": "negotiable",
+        "reikinSavingsJpy": "85000",
+        "shikikinStatus": "deposit",
+        "shikikinSavingsJpy": "0",
+        "guarantorStatus": "ok",
+        "cleaningStatus": "ok",
+        "advanceRentStatus": "ok"
+      },
+      "derivation": [
+        "Sum of 11 items = 93,500+22,000+16,500+11,000+22,000+22,000+85,000+85,000+45,000+38,500+90,000 = 530,500",
+        "Flagged savings = 46,750(brokerage)+22,000(disinf)+16,500(24h)+11,000(admin)+22,000(key)+12,000(fire)+85,000(reikin) = 215,250",
+        "Shikikin 85,000 <= 2*85,000 -> deposit (0); guarantor 45,000 <= 54,000 -> ok (0); cleaning 38,500 <= 50,000 -> ok (0)"
+      ]
+    },
+    {
+      "id": "JP-ZERO-RENT-BROKERAGE-GUARD",
+      "kind": "historical-regression",
+      "origin": "historical-regression",
+      "ruleVersion": "jp-takken-2019-2026",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "jp-rent-audit/docs/REVIEW.md",
+        "jp-rent-audit/tools/verify.mjs"
+      ],
+      "input": {
+        "monthlyRentJpy": "0",
+        "priorConsentForFullMonth": false,
+        "chargedBrokerageInclTaxJpy": "93500"
+      },
+      "expected": {
+        "brokerageStatus": "negotiable",
+        "brokerageSavingsJpy": "0",
+        "overchargeJpy": "0",
+        "isCompliant": false
+      },
+      "derivation": [
+        "When monthly rent is 0 while brokerage fee > 0, never falsely mark brokerage as compliant/ok",
+        "Status = negotiable (enter rent prompt), savings = 0, overcharge = 0, isCompliant = false"
+      ]
+    },
+    {
+      "id": "JP-HALF-UP-ROUNDING-10",
+      "kind": "rounding-edge",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "jp-takken-2019-2026",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S1:MLIT-Art46"
+      ],
+      "input": {
+        "monthlyRentJpy": "10",
+        "priorConsentForFullMonth": false,
+        "chargedBrokerageInclTaxJpy": "6"
+      },
+      "expected": {
+        "halfCapJpy": "6",
+        "fullCapJpy": "11",
+        "legalMaxBrokerageJpy": "6",
+        "overchargeJpy": "0",
+        "isCompliant": true
+      },
+      "derivation": [
+        "Exact rational 10 * 55 / 100 = 5.5 -> HALF_UP rounds to 6 JPY",
+        "Exact rational 10 * 110 / 100 = 11 JPY; charged 6 <= 6 -> compliant"
+      ]
+    },
+    {
+      "id": "JP-ITEM-THRESHOLDS-ABOVE",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "jp-takken-2019-2026",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "MLIT-Restoration-Guidelines",
+        "Civil-Code-Art-622-2"
+      ],
+      "input": {
+        "monthlyRentJpy": "85000",
+        "mgmtFeeJpy": "5000",
+        "priorConsentForFullMonth": false,
+        "chargedBrokerageInclTaxJpy": "0",
+        "fireInsuranceJpy": "15001",
+        "reikinJpy": "85001",
+        "shikikinJpy": "170001",
+        "guarantorJpy": "54001",
+        "cleaningJpy": "50001"
+      },
+      "expected": {
+        "fireInsuranceStatus": "negotiable",
+        "fireInsuranceSavingsJpy": "5001",
+        "reikinStatus": "negotiable",
+        "reikinSavingsJpy": "1",
+        "shikikinStatus": "negotiable",
+        "shikikinSavingsJpy": "85001",
+        "guarantorStatus": "negotiable",
+        "guarantorSavingsJpy": "9001",
+        "cleaningStatus": "negotiable",
+        "cleaningSavingsJpy": "11501"
+      },
+      "derivation": [
+        "fire 15,001 > 15,000 -> savings = 15,001 - 10,000 = 5,001",
+        "reikin 85,001 > 85,000 -> savings = 85,001 - 85,000 = 1",
+        "shikikin 170,001 > 2*85,000 (170,000) -> savings = 170,001 - 85,000 = 85,001",
+        "guarantor 54,001 > 60%*(85,000+5,000)=54,000 -> savings = 54,001 - 50%*90,000(45,000) = 9,001",
+        "cleaning 50,001 > 50,000 -> savings = 50,001 - 38,500 = 11,501"
+      ]
+    },
+    {
+      "id": "JP-ZERO-ALL",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "jp-takken-2019-2026",
+      "evaluationDate": "2026-12-31",
+      "sourceRefs": [
+        "S1:MLIT-Art46"
+      ],
+      "input": {
+        "monthlyRentJpy": "0",
+        "mgmtFeeJpy": "0",
+        "priorConsentForFullMonth": false,
+        "chargedBrokerageInclTaxJpy": "0"
+      },
+      "expected": {
+        "standardTotalJpy": "0",
+        "standardFlaggedSavingsJpy": "0",
+        "overchargeJpy": "0",
+        "isCompliant": true,
+        "brokerageStatus": "ok"
+      },
+      "derivation": [
+        "All inputs zero -> standardTotal = 0, savings = 0, isCompliant = true, all item statuses ok"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "JP-RENT-AUDIT-AMOUNT-001: Whole non-negative JPY up to 99,999,999 rejecting negatives, decimals, and malformed grouping (JP-RENT-AUDIT-P0-001)",
+      "digits": 0,
+      "decimal": ".",
+      "group": ",",
+      "allowGrouping": true,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "min": "0",
+      "max": "99999999",
+      "grouped": [
+        "100,000",
+        100000
+      ],
+      "extra": [
+        [
+          "-1,000",
+          null
+        ],
+        [
+          "123.45",
+          null
+        ],
+        [
+          "1,23",
+          null
+        ],
+        [
+          "１０００００",
+          100000
+        ],
+        [
+          "99999999",
+          99999999
+        ],
+        [
+          "100000000",
+          null
+        ]
+      ]
+    },
+    "fields": {
+      "monthlyRentField": {
+        "basis": "JP-RENT-AUDIT-FIELD-RENT-001: Invalid rent retracts legalMaxBrokerageJpy and recovers cleanly (JP-RENT-AUDIT-P0-001)",
+        "field": "monthlyRentJpy",
+        "outputId": "legalMaxBrokerageJpy",
+        "evaluationDate": "2026-12-31",
+        "valid": [
+          "100000",
+          55000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1,000",
+            null
+          ],
+          [
+            "123.45",
+            null
+          ],
+          [
+            "1,23",
+            null
+          ],
+          [
+            "100000000",
+            null
+          ],
+          [
+            "0",
+            0
+          ],
+          [
+            "85000",
+            46750
+          ]
+        ]
+      },
+      "brokerageField": {
+        "basis": "JP-RENT-AUDIT-FIELD-BROKERAGE-001: Invalid brokerage retracts overchargeJpy while empty clears to 0",
+        "field": "chargedBrokerageInclTaxJpy",
+        "outputId": "overchargeJpy",
+        "evaluationDate": "2026-12-31",
+        "valid": [
+          "110000",
+          55000
+        ],
+        "cases": [
+          [
+            "-500",
+            null
+          ],
+          [
+            "55000.5",
+            null
+          ],
+          [
+            "1,23",
+            null
+          ],
+          [
+            "100000000",
+            null
+          ],
+          [
+            "",
+            0
+          ],
+          [
+            "55000",
+            0
+          ],
+          [
+            "110000",
+            55000
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "brokerageDefaultCapBoundary": {
+        "basis": "JP-TAKKEN-ART46-055X: Default residential cap 0.55x monthly rent (100,000 -> 55,000)",
+        "field": "chargedBrokerageInclTaxJpy",
+        "outputId": "brokerageStatus",
+        "evaluationDate": "2026-12-31",
+        "before": [
+          {
+            "monthlyRentJpy": "100000",
+            "priorConsentForFullMonth": false,
+            "chargedBrokerageInclTaxJpy": "54999"
+          },
+          "ok"
+        ],
+        "at": [
+          {
+            "monthlyRentJpy": "100000",
+            "priorConsentForFullMonth": false,
+            "chargedBrokerageInclTaxJpy": "55000"
+          },
+          "ok"
+        ],
+        "after": [
+          {
+            "monthlyRentJpy": "100000",
+            "priorConsentForFullMonth": false,
+            "chargedBrokerageInclTaxJpy": "55001"
+          },
+          "negotiable"
+        ]
+      },
+      "brokerageAbsoluteCapBoundary": {
+        "basis": "JP-TAKKEN-ART46-110X: Absolute statutory cap 1.10x monthly rent (100,000 -> 110,000)",
+        "field": "chargedBrokerageInclTaxJpy",
+        "outputId": "brokerageStatus",
+        "evaluationDate": "2026-12-31",
+        "before": [
+          {
+            "monthlyRentJpy": "100000",
+            "priorConsentForFullMonth": false,
+            "chargedBrokerageInclTaxJpy": "109999"
+          },
+          "negotiable"
+        ],
+        "at": [
+          {
+            "monthlyRentJpy": "100000",
+            "priorConsentForFullMonth": false,
+            "chargedBrokerageInclTaxJpy": "110000"
+          },
+          "negotiable"
+        ],
+        "after": [
+          {
+            "monthlyRentJpy": "100000",
+            "priorConsentForFullMonth": false,
+            "chargedBrokerageInclTaxJpy": "110001"
+          },
+          "overcap"
+        ]
+      },
+      "brokerageConsentComplianceBoundary": {
+        "basis": "JP-TAKKEN-ART46-CONSENT-110X: With prior consent, compliant up to 1.10x rent",
+        "field": "chargedBrokerageInclTaxJpy",
+        "outputId": "isCompliant",
+        "evaluationDate": "2026-12-31",
+        "before": [
+          {
+            "monthlyRentJpy": "100000",
+            "priorConsentForFullMonth": true,
+            "chargedBrokerageInclTaxJpy": "109999"
+          },
+          true
+        ],
+        "at": [
+          {
+            "monthlyRentJpy": "100000",
+            "priorConsentForFullMonth": true,
+            "chargedBrokerageInclTaxJpy": "110000"
+          },
+          true
+        ],
+        "after": [
+          {
+            "monthlyRentJpy": "100000",
+            "priorConsentForFullMonth": true,
+            "chargedBrokerageInclTaxJpy": "110001"
+          },
+          false
+        ]
+      },
+      "fireInsuranceThresholdBoundary": {
+        "basis": "JP-FIRE-INSURANCE-15K: Flag agency fire insurance > JPY 15,000",
+        "field": "fireInsuranceJpy",
+        "outputId": "fireInsuranceStatus",
+        "evaluationDate": "2026-12-31",
+        "before": [
+          "14999",
+          "ok"
+        ],
+        "at": [
+          "15000",
+          "ok"
+        ],
+        "after": [
+          "15001",
+          "negotiable"
+        ]
+      },
+      "cleaningThresholdBoundary": {
+        "basis": "JP-CLEANING-50K: Flag upfront cleaning > JPY 50,000",
+        "field": "cleaningJpy",
+        "outputId": "cleaningStatus",
+        "evaluationDate": "2026-12-31",
+        "before": [
+          "49999",
+          "ok"
+        ],
+        "at": [
+          "50000",
+          "ok"
+        ],
+        "after": [
+          "50001",
+          "negotiable"
+        ]
+      },
+      "shikikinTwoMonthBoundary": {
+        "basis": "JP-SHIKIKIN-2M: Flag security deposit > 2 months rent",
+        "field": "shikikinJpy",
+        "outputId": "shikikinStatus",
+        "evaluationDate": "2026-12-31",
+        "before": [
+          {
+            "monthlyRentJpy": "85000",
+            "shikikinJpy": "169999"
+          },
+          "deposit"
+        ],
+        "at": [
+          {
+            "monthlyRentJpy": "85000",
+            "shikikinJpy": "170000"
+          },
+          "deposit"
+        ],
+        "after": [
+          {
+            "monthlyRentJpy": "85000",
+            "shikikinJpy": "170001"
+          },
+          "negotiable"
+        ]
+      },
+      "guarantorRatioBoundary": {
+        "basis": "JP-GUARANTOR-60PCT: Flag guarantor initial fee > 60% of monthly rent + mgmt",
+        "field": "guarantorJpy",
+        "outputId": "guarantorStatus",
+        "evaluationDate": "2026-12-31",
+        "before": [
+          {
+            "monthlyRentJpy": "85000",
+            "mgmtFeeJpy": "5000",
+            "guarantorJpy": "53999"
+          },
+          "ok"
+        ],
+        "at": [
+          {
+            "monthlyRentJpy": "85000",
+            "mgmtFeeJpy": "5000",
+            "guarantorJpy": "54000"
+          },
+          "ok"
+        ],
+        "after": [
+          {
+            "monthlyRentJpy": "85000",
+            "mgmtFeeJpy": "5000",
+            "guarantorJpy": "54001"
+          },
+          "negotiable"
+        ]
+      }
+    }
+  }
+}

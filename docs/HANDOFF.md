@@ -95,3 +95,25 @@ node tools/preview.mjs
   - `node ..\webapp-kit\tools\stability-smoke.mjs jp-rent-audit`：PASS（5/5 gates）。
 
 - 2026-12-27 (v003): 依 R105/R154 補齊 `[hidden] { display: none !important; }` / `#toast:not(:popover-open):not(.show)` 防護，`stability-lint` 0 錯誤與 `stability-smoke` 8/8 通過。
+
+- T3 phase9 v005，本機靜態修正 css-grid-unbounded-single-col、css-top-gap-double-safe-area、header-language-select、moreapps-id-nonstandard、missing-data-region。網頁與離線測試見 phase9/T3/jp-rent-audit.json。LAW_META 與複核提示待查證，未找到原有 reviewDue，未推定日期或更動公式。未提交或發布，待獨立複驗。
+
+## A 軌 `calculator-kit` 同位取代紀錄（2027-01-01 · `v005`）
+
+- **基準與鎖定**：承接 `origin/main` `954d290` (`v004`) 與本機 `HEAD 6ce5acf`（R0 `LAW-SPEC.md` 雙核通過）＋ T3 phase9 `v005` 未提交修繕，全數保留未覆蓋；詳見 [PARITY-MATRIX.md](PARITY-MATRIX.md)。
+- **核心升級（單一引擎，零功能閹割）**：
+  - 依 `docs/LAW-SPEC.md`（不從舊引擎反推）撰寫 `tools/calculator-kit/descriptor.json` 與 `tools/oracles/index.json`（12 組獨立 Oracle + R230 probes）。
+  - 編譯產出 `calc-kit.js`、`calc-descriptor.js`、`calc.js`（含標準 `LAW_META`：`region: "JP"`, `taxYear: 2026`, `effectiveFrom: "2019-10-01"`, `reviewDue: "2027-01-01"`, `timeZone: "Asia/Tokyo"`）、`tools/calculator-kit/calculator-kit.lock.json`、`tools/batch-profile.json`、`tools/batch-probes.mjs`。
+  - 補上 UI 可選「1ヶ月分＋税の事前承諾あり（上限 1.1×）」勾選框 `#priorConsentCheck`（預設未勾，100% 相容原行為並完整對齊 `LAW-SPEC.md`）。
+  - `JP-RENT-AUDIT-P0-001` 全面擴展至 `mgmtInput` 與所有明細／自訂金額欄，統一經 `CalculatorKit.parseStrictInputNumber`（支援全形數字與全形逗號），非法輸入（負數、小數、錯誤千分位、超限）攔截並撤回衍生輸出。
+  - 新增 `#lawReviewBanner` 低調黃條（僅於 `Asia/Tokyo` 嚴格跨過 `2027-01-01` 後顯示，不順延 `reviewDue`、不阻斷試算）。
+  - 狀態儲存改用 `CalculatorKit.createRevisionSafeStorage`：保留既有 `jp-rent-audit.state.v1` 無損遷移至 `jp-rent-audit.state.v2` 並同步鏡像回 `v1` 支援安全回退。
+  - `sw.js`、`index.html`、`offline.html` 納入 `calc-kit.js` / `calc-descriptor.js` / `calc.js`；依重拍截圖微調 `.mobile-bar` 實色底、`.tone-btn` `44px` 熱區與 `.metric` 垂直基線齊平。
+- **驗證全綠**：
+  - `check-law-spec.mjs jp-rent-audit --require-r0-verified`：PASS（`R0-VERIFIED`，2 來源、5 手算、2 筆雙核紀錄）。
+  - 三方對拍（舊引擎 × 新引擎 × 獨立 Oracle）：**1,212 / 1,212 matched**（0 regression / 0 unresolved / 0 invariant failure，2,424 次不變式核對、12/12 Oracle 含事前承諾、25 組非法輸入拒收、100 組變形測試、雙向回退演練 `ok` 與 `rollback-blocked-lossy` 均通過）。
+  - `node tools/prepare-preview.mjs`：`Preview v005`（同步重建 `offline.html`）。
+  - `node --test tools/verify.mjs`：**22/22 PASS**。
+  - `node tools/verify-calc-app.mjs jp-rent-audit --require-law-spec --smoke`：`ok: true`（`oracleCount: 12`、`r230Checks: 10`、`stability-lint --strict`: **0 error / 0 warn**、`stability-smoke`: **8/8 gates**；手機 `#mobileBar` 有 2 項預期內 `SCROLL_UNDER_DOCK` warn）。
+  - CDP 雙端截圖自評（評審團 2.1）：**92 / 100**（0 P0 / 0 P1；桌機 `1280×800` `#copyEmailBtn` 落在首屏 `748–796px`、手機 `390×844` `<header>` 44px、`smallControls: []`、`overflow: false`、`offline.html` 正常載入）。
+- **發布狀態**：`v005` 已完成驗收，準備提交推送 `origin/main` 並投遞 `directory-queue`。

@@ -1,39 +1,83 @@
 'use strict';
 
 (() => {
+  const CK = globalThis.CalculatorKit;
+  const CALC = globalThis.jpRentAuditCalc;
+  if (!CK || !CALC) {
+    throw new Error('jp-rent-audit: calc-kit.js, calc-descriptor.js, and calc.js must load before app.js');
+  }
+
   const el = id => document.getElementById(id);
   const langKey = 'jp-rent-audit.language';
-  const stateKey = 'jp-rent-audit.state.v1';
+  const legacyStateKey = 'jp-rent-audit.state.v1';
+  const stateV2Key = 'jp-rent-audit.state.v2';
   const language = el('language');
   const dialog = document.querySelector('dialog');
   const fmtYen = n => '¥' + Math.max(0, Math.round(Number(n) || 0)).toLocaleString('en-US');
+
+  const ITEM_TO_INPUT = Object.freeze({
+    brokerage: 'chargedBrokerageInclTaxJpy',
+    disinfection: 'disinfectionJpy',
+    support24: 'support24Jpy',
+    admin: 'adminJpy',
+    key_exchange: 'keyExchangeJpy',
+    fire_insurance: 'fireInsuranceJpy',
+    reikin: 'reikinJpy',
+    shikikin: 'shikikinJpy',
+    guarantor: 'guarantorJpy',
+    cleaning: 'cleaningJpy',
+    advance_rent: 'advanceRentJpy'
+  });
+
+  const ITEM_TO_OUTPUT_PREFIX = Object.freeze({
+    brokerage: 'brokerage',
+    disinfection: 'disinfection',
+    support24: 'support24',
+    admin: 'admin',
+    key_exchange: 'keyExchange',
+    fire_insurance: 'fireInsurance',
+    reikin: 'reikin',
+    shikikin: 'shikikin',
+    guarantor: 'guarantor',
+    cleaning: 'cleaning',
+    advance_rent: 'advanceRent'
+  });
+
+  const DEFAULT_IDS = Object.freeze([
+    'brokerage', 'disinfection', 'support24', 'admin', 'key_exchange',
+    'fire_insurance', 'reikin', 'shikikin', 'guarantor', 'cleaning', 'advance_rent'
+  ]);
 
   function formatTemplate(str, vars = {}) {
     return String(str || '').replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : ''));
   }
 
-  function parseRent(value) {
-    const text = String(value ?? '').trim().replace(/[０-９，]/g,
+  function normalizeFullWidthDigits(raw) {
+    return String(raw ?? '').trim().replace(/[０-９，]/g,
       ch => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
-    if (!/^(?:[0-9]+|[1-9][0-9]{0,2}(?:,[0-9]{3})+)$/.test(text)) return null;
-    const yen = Number(text.replaceAll(',', ''));
-    return yen <= 99999999 ? yen : null;
   }
 
-  function parseYen(raw) {
-    const normalized = String(raw ?? '')
-      .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
-      .replace(/[^\d]/g, '');
-    if (!normalized) return 0;
-    const num = Number(normalized);
-    if (!Number.isFinite(num)) return 0;
-    return Math.min(99999999, Math.max(0, Math.round(num)));
+  function parseStrictYen(value, { allowEmptyAsZero = false } = {}) {
+    const normalized = normalizeFullWidthDigits(value);
+    if (!normalized && allowEmptyAsZero) return 0;
+    const parsed = CK.parseStrictInputNumber(normalized, {
+      digits: 0,
+      decimal: '.',
+      group: ',',
+      allowGrouping: true,
+      signed: false,
+      min: 0n,
+      max: 99999999n
+    });
+    if (parsed.status !== 'ok') return null;
+    return Number(parsed.value);
   }
 
   const SAMPLE_PRESET = () => ({
-    schemaVersion: 1,
+    schemaVersion: 2,
     rent: 85000,
     mgmt: 5000,
+    priorConsentForFullMonth: false,
     property: '',
     tone: 'soft',
     items: [
@@ -51,16 +95,40 @@
     ]
   });
 
-  const DEFAULT_IDS = [
-    'brokerage', 'disinfection', 'support24', 'admin', 'key_exchange',
-    'fire_insurance', 'reikin', 'shikikin', 'guarantor', 'cleaning', 'advance_rent'
-  ];
+  function isValidAppStateV2(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+    if (raw.schemaVersion !== 2) return false;
+    if (!Number.isInteger(raw.rent) || raw.rent < 0 || raw.rent > 99999999) return false;
+    if (!Number.isInteger(raw.mgmt) || raw.mgmt < 0 || raw.mgmt > 99999999) return false;
+    if (typeof raw.priorConsentForFullMonth !== 'boolean') return false;
+    if (typeof raw.property !== 'string' || raw.property.length > 60) return false;
+    if (raw.tone !== 'soft' && raw.tone !== 'firm') return false;
+    if (!Array.isArray(raw.items) || raw.items.length > 31) return false;
+    const seen = new Set();
+    for (const item of raw.items) {
+      if (!item || typeof item !== 'object') return false;
+      if (typeof item.id !== 'string' || !item.id || seen.has(item.id)) return false;
+      seen.add(item.id);
+      if (!Number.isInteger(item.amount) || item.amount < 0 || item.amount > 99999999) return false;
+      if (typeof item.negotiate !== 'boolean') return false;
+      if (item.custom) {
+        if (typeof item.label !== 'string' || !item.label.trim() || item.label.length > 48) return false;
+        if (!['junk', 'negotiable', 'contract'].includes(item.customType)) return false;
+      } else if (!DEFAULT_IDS.includes(item.id)) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   function normalizeState(raw) {
     const base = SAMPLE_PRESET();
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
-    const rent = Object.hasOwn(raw, 'rent') ? parseRent(raw.rent) : base.rent;
-    const mgmt = Number.isFinite(Number(raw.mgmt)) ? Math.min(99999999, Math.max(0, Math.round(Number(raw.mgmt)))) : base.mgmt;
+    const parsedRent = Object.hasOwn(raw, 'rent') ? parseStrictYen(String(raw.rent ?? '')) : base.rent;
+    const rent = parsedRent === null ? base.rent : parsedRent;
+    const parsedMgmt = Object.hasOwn(raw, 'mgmt') ? parseStrictYen(String(raw.mgmt ?? ''), { allowEmptyAsZero: true }) : base.mgmt;
+    const mgmt = parsedMgmt === null ? base.mgmt : parsedMgmt;
+    const priorConsentForFullMonth = Boolean(raw.priorConsentForFullMonth);
     const property = typeof raw.property === 'string' ? raw.property.slice(0, 60) : '';
     const tone = raw.tone === 'firm' ? 'firm' : 'soft';
     const rawItems = Array.isArray(raw.items) ? raw.items : [];
@@ -68,7 +136,8 @@
     const customs = [];
     for (const entry of rawItems) {
       if (!entry || typeof entry !== 'object') continue;
-      const amount = Math.min(99999999, Math.max(0, Math.round(Number(entry.amount) || 0)));
+      const amtParsed = parseStrictYen(String(entry.amount ?? 0), { allowEmptyAsZero: true });
+      const amount = amtParsed === null ? 0 : amtParsed;
       const negotiate = Boolean(entry.negotiate);
       if (typeof entry.id === 'string' && DEFAULT_IDS.includes(entry.id) && !byId.has(entry.id)) {
         byId.set(entry.id, { id: entry.id, amount, negotiate });
@@ -89,30 +158,78 @@
       items.push(byId.get(def.id) || { id: def.id, amount: 0, negotiate: false });
     }
     for (const c of customs.slice(0, 20)) items.push(c);
-    return { schemaVersion: 1, rent, mgmt, property, tone, items };
+    return { schemaVersion: 2, rent, mgmt, priorConsentForFullMonth, property, tone, items };
   }
 
-  function loadState() {
-    try {
-      const saved = localStorage.getItem(stateKey);
-      if (!saved) return SAMPLE_PRESET();
-      return normalizeState(JSON.parse(saved));
-    } catch {
-      return SAMPLE_PRESET();
-    }
+  function projectStateV2ToV1(v2) {
+    return {
+      lossless: !v2.priorConsentForFullMonth,
+      v1State: {
+        schemaVersion: 1,
+        rent: v2.rent,
+        mgmt: v2.mgmt,
+        priorConsentForFullMonth: Boolean(v2.priorConsentForFullMonth),
+        property: v2.property,
+        tone: v2.tone,
+        items: v2.items.map(item => ({ ...item }))
+      }
+    };
   }
 
-  function saveState() {
-    try {
-      localStorage.setItem(stateKey, JSON.stringify(state));
-    } catch {}
+  const storageCtrl = CK.createRevisionSafeStorage({
+    appId: 'jp-rent-audit',
+    legacyKey: legacyStateKey,
+    v2Key: stateV2Key,
+    targetSchemaVersion: 2,
+    defaultState: SAMPLE_PRESET(),
+    validateV2: isValidAppStateV2,
+    transformV1ToV2: normalizeState,
+    projectV2ToV1: projectStateV2ToV1
+  });
+
+  function loadInitialState() {
+    const loaded = storageCtrl.load();
+    return loaded && loaded.state ? normalizeState(loaded.state) : SAMPLE_PRESET();
   }
 
-  let state = loadState();
+  let state = loadInitialState();
+  let invalidFields = new Set();
+  let invalidRent = false;
+  let invalidMgmt = false;
+  let invalidCustomAmount = false;
   let undoSnapshot = null;
   let undoTimer = null;
   let toastTimer = null;
   const expandedZeroIds = new Set();
+
+  function saveState() {
+    if (invalidRent || invalidMgmt || invalidFields.size > 0) return;
+    if (!isValidAppStateV2(state)) return;
+    if (typeof storageCtrl.save === 'function') {
+      storageCtrl.save(state);
+    }
+  }
+
+  function buildEngineInput() {
+    const inp = {
+      monthlyRentJpy: String(state.rent),
+      mgmtFeeJpy: String(state.mgmt),
+      priorConsentForFullMonth: Boolean(state.priorConsentForFullMonth)
+    };
+    for (const item of state.items) {
+      if (!item.custom && ITEM_TO_INPUT[item.id]) {
+        inp[ITEM_TO_INPUT[item.id]] = String(item.amount || 0);
+      }
+    }
+    return inp;
+  }
+
+  function evaluateEngine() {
+    if (invalidRent || invalidMgmt || invalidFields.size > 0) {
+      return { ok: false, reason: 'invalid-input' };
+    }
+    return CALC.compute(buildEngineInput());
+  }
 
   function showUndoBar(hintKey) {
     const bar = el('undoBar');
@@ -129,6 +246,13 @@
     }, 8000);
   }
 
+  function clearInvalidFlags() {
+    invalidRent = false;
+    invalidMgmt = false;
+    invalidCustomAmount = false;
+    invalidFields.clear();
+  }
+
   // Global error escape hatch
   const errorBanner = el('errorBanner');
   function showFatalError() {
@@ -138,12 +262,20 @@
   window.addEventListener('unhandledrejection', showFatalError);
   if (el('resetAppBtn')) {
     el('resetAppBtn').onclick = () => {
-      try { localStorage.removeItem(stateKey); } catch {}
+      try { localStorage.removeItem(stateV2Key); } catch {}
+      try { localStorage.removeItem(legacyStateKey); } catch {}
+      clearInvalidFlags();
       state = SAMPLE_PRESET();
       if (el('rentInput')) el('rentInput').value = String(state.rent);
       if (el('mgmtInput')) el('mgmtInput').value = String(state.mgmt);
+      if (el('priorConsentCheck')) el('priorConsentCheck').checked = Boolean(state.priorConsentForFullMonth);
       if (el('propertyInput')) el('propertyInput').value = state.property;
+      if (el('customAmount')) {
+        el('customAmount').value = '';
+        el('customAmount').setAttribute('aria-invalid', 'false');
+      }
       syncToneButtons();
+      storageCtrl.load();
       renderAll();
       if (errorBanner) errorBanner.hidden = true;
     };
@@ -155,6 +287,19 @@
 
   function dict() {
     return messages[currentLang()] || messages.en;
+  }
+
+  function updateLawReviewBanner() {
+    const banner = el('lawReviewBanner');
+    const txt = el('lawReviewText');
+    if (!banner || !txt) return;
+    const notice = CK.checkLawReviewDue(CALC.LAW_META, new Date());
+    if (notice && notice.due) {
+      txt.textContent = formatTemplate(dict().lawReviewDueBanner, { due: CALC.LAW_META.reviewDue });
+      banner.hidden = false;
+    } else {
+      banner.hidden = true;
+    }
   }
 
   function showToast(text) {
@@ -178,100 +323,95 @@
     }, 1800);
   }
 
-  // Audit classification engine
-  function auditItem(item, rent, mgmt, t) {
-    const amount = item.amount || 0;
-    if (amount <= 0) {
-      return { status: 'ok', savings: 0, note: t.note_zero };
-    }
-
+  // Audit note formatter backed solely by calculator-kit engine output
+  function auditItemFromEngine(item, eng, t) {
     if (item.custom) {
+      const amount = item.amount || 0;
+      if (amount <= 0) return { status: 'ok', savings: 0, note: t.note_zero };
       if (item.customType === 'junk') return { status: 'junk', savings: amount, note: t.note_custom_junk };
       if (item.customType === 'negotiable') return { status: 'negotiable', savings: amount, note: t.note_custom_negotiable };
       return { status: 'ok', savings: 0, note: t.note_custom_contract };
     }
 
-    const halfCap = Math.round(rent * 0.55);
-    const fullCap = Math.round(rent * 1.1);
-    const baseTotal = rent + mgmt;
+    const amount = item.amount || 0;
+    if (amount <= 0) return { status: 'ok', savings: 0, note: t.note_zero };
+
+    const pfx = ITEM_TO_OUTPUT_PREFIX[item.id];
+    const status = eng[pfx + 'Status'] || 'ok';
+    const savings = Number(eng[pfx + 'SavingsJpy'] || 0);
+    const halfCap = Number(eng.halfCapJpy || 0);
+    const fullCap = Number(eng.fullCapJpy || 0);
+    const baseTotal = Number(eng.baseTotalJpy || 0);
+    const consent = Boolean(state.priorConsentForFullMonth);
 
     switch (item.id) {
       case 'brokerage': {
-        if (rent <= 0) {
+        if (state.rent <= 0) {
+          return { status, savings, note: t.note_brokerage_no_rent };
+        }
+        if (status === 'overcap') {
+          if (eng.nearMgmtFull) {
+            return {
+              status,
+              savings,
+              note: formatTemplate(t.note_brokerage_mgmt, { half: fmtYen(halfCap).slice(1), full: fmtYen(fullCap).slice(1) })
+            };
+          }
           return {
-            status: 'negotiable',
-            savings: 0,
-            note: t.note_brokerage_no_rent
+            status,
+            savings,
+            note: formatTemplate(consent ? t.note_brokerage_overcap_consent : t.note_brokerage_overcap, { full: fmtYen(fullCap).slice(1) })
           };
         }
-        if (amount > fullCap) {
-          const mgmtFull = Math.round(baseTotal * 1.1);
-          const nearMgmt = mgmt > 0 && Math.abs(amount - mgmtFull) <= 100;
+        if (status === 'negotiable') {
           return {
-            status: 'overcap',
-            savings: Math.max(0, amount - halfCap),
-            note: nearMgmt
-              ? formatTemplate(t.note_brokerage_mgmt, { half: fmtYen(halfCap).slice(1), full: fmtYen(fullCap).slice(1) })
-              : formatTemplate(t.note_brokerage_overcap, { full: fmtYen(fullCap).slice(1) })
-          };
-        }
-        if (amount > halfCap) {
-          const mgmtHalf = Math.round(baseTotal * 0.55);
-          const nearMgmtHalf = mgmt > 0 && Math.abs(amount - mgmtHalf) <= 100;
-          return {
-            status: 'negotiable',
-            savings: Math.max(0, amount - halfCap),
-            note: nearMgmtHalf
+            status,
+            savings,
+            note: eng.nearMgmtHalf
               ? formatTemplate(t.note_brokerage_mgmt, { half: fmtYen(halfCap).slice(1), full: fmtYen(fullCap).slice(1) })
               : formatTemplate(t.note_brokerage_consent, { half: fmtYen(halfCap).slice(1), full: fmtYen(fullCap).slice(1) })
           };
         }
+        if (consent && amount > halfCap) {
+          return {
+            status,
+            savings,
+            note: formatTemplate(t.note_brokerage_consent_ok, { full: fmtYen(fullCap).slice(1) })
+          };
+        }
         return {
-          status: 'ok',
-          savings: 0,
+          status,
+          savings,
           note: formatTemplate(t.note_brokerage_ok, { half: fmtYen(halfCap).slice(1) })
         };
       }
       case 'disinfection':
-        return { status: 'junk', savings: amount, note: t.note_disinfection };
+        return { status, savings, note: t.note_disinfection };
       case 'support24':
-        return { status: 'junk', savings: amount, note: t.note_support24 };
+        return { status, savings, note: t.note_support24 };
       case 'admin':
-        return { status: 'junk', savings: amount, note: t.note_admin };
+        return { status, savings, note: t.note_admin };
       case 'key_exchange':
-        return { status: 'negotiable', savings: amount, note: t.note_key_exchange };
+        return { status, savings, note: t.note_key_exchange };
       case 'fire_insurance':
-        if (amount > 15000) {
-          return { status: 'negotiable', savings: Math.max(0, amount - 10000), note: t.note_fire_high };
-        }
-        return { status: 'ok', savings: 0, note: t.note_fire_ok };
+        return { status, savings, note: status === 'negotiable' ? t.note_fire_high : t.note_fire_ok };
       case 'reikin':
-        if (rent > 0 && amount > rent) {
-          return { status: 'negotiable', savings: amount - rent, note: t.note_reikin_high };
-        }
-        return { status: 'negotiable', savings: amount, note: t.note_reikin_ok };
+        return { status, savings, note: (state.rent > 0 && amount > state.rent) ? t.note_reikin_high : t.note_reikin_ok };
       case 'shikikin':
-        if (rent > 0 && amount > rent * 2) {
-          return { status: 'negotiable', savings: amount - rent, note: t.note_shikikin_high };
-        }
-        return { status: 'deposit', savings: 0, note: t.note_shikikin_ok };
+        return { status, savings, note: status === 'negotiable' ? t.note_shikikin_high : t.note_shikikin_ok };
       case 'guarantor':
-        if (baseTotal > 0 && amount > Math.round(baseTotal * 0.6)) {
-          return {
-            status: 'negotiable',
-            savings: Math.max(0, amount - Math.round(baseTotal * 0.5)),
-            note: formatTemplate(t.note_guarantor_high, { base: fmtYen(baseTotal).slice(1) })
-          };
-        }
-        return { status: 'ok', savings: 0, note: t.note_guarantor_ok };
+        return {
+          status,
+          savings,
+          note: status === 'negotiable'
+            ? formatTemplate(t.note_guarantor_high, { base: fmtYen(baseTotal).slice(1) })
+            : t.note_guarantor_ok
+        };
       case 'cleaning':
-        if (amount > 50000) {
-          return { status: 'negotiable', savings: Math.max(0, amount - 38500), note: t.note_cleaning_high };
-        }
-        return { status: 'ok', savings: 0, note: t.note_cleaning_ok };
+        return { status, savings, note: status === 'negotiable' ? t.note_cleaning_high : t.note_cleaning_ok };
       case 'advance_rent':
       default:
-        return { status: 'ok', savings: 0, note: t.note_advance_rent };
+        return { status, savings, note: t.note_advance_rent };
     }
   }
 
@@ -299,15 +439,16 @@
   }
 
   // Always generates polite Japanese business keigo email
-  function buildJapaneseEmail(audited) {
+  function buildJapaneseEmail(audited, eng) {
     const prop = state.property.trim();
     const subjectLine = prop
       ? `件名：${prop} 初期費用お見積りのご相談について`
       : '件名：賃貸物件の初期費用お見積りのご相談について';
     const propClause = prop ? `「${prop}」の` : '候補物件の';
     const firm = state.tone === 'firm';
-    const halfCap = Math.round(state.rent * 0.55);
-    const fullCap = Math.round(state.rent * 1.1);
+    const consent = Boolean(state.priorConsentForFullMonth);
+    const halfCap = Number(eng.halfCapJpy || 0);
+    const fullCap = Number(eng.fullCapJpy || 0);
 
     const selected = audited.filter(x => x.item.negotiate && x.item.amount > 0);
     const lines = [
@@ -333,12 +474,17 @@
         if (item.id === 'brokerage') {
           if (firm) {
             if (result.status === 'overcap') {
-              lines.push(`・${name}（現在 ${amt}）：宅地建物取引業法第46条の上限（家賃1.1ヶ月分＝${fmtYen(fullCap)}、管理費除く）を超えておりますため、原則の0.55ヶ月分（${fmtYen(halfCap)}）への修正をお願いいたします。`);
+              const targetNote = consent
+                ? `事前承諾がある場合の上限1.1ヶ月分（${fmtYen(fullCap)}）`
+                : `原則の0.55ヶ月分（${fmtYen(halfCap)}）`;
+              lines.push(`・${name}（現在 ${amt}）：宅地建物取引業法第46条の上限（家賃1.1ヶ月分＝${fmtYen(fullCap)}、管理費除く）を超えておりますため、${targetNote}への修正をお願いいたします。`);
             } else {
               lines.push(`・${name}（現在 ${amt}）：宅地建物取引業法第46条および国交省告示の原則（家賃0.55ヶ月分＝${fmtYen(halfCap)}、管理費除く）に準じた金額へご調整いただくことは可能でしょうか。`);
             }
           } else {
-            lines.push(`・${name}（現在 ${amt}）：家賃0.5ヶ月分＋税（${fmtYen(halfCap)}）でのご対応をご相談できますでしょうか。`);
+            const softTarget = consent ? fmtYen(fullCap) : fmtYen(halfCap);
+            const softRatio = consent ? '1ヶ月分＋税' : '0.5ヶ月分＋税';
+            lines.push(`・${name}（現在 ${amt}）：家賃${softRatio}（${softTarget}）でのご対応をご相談できますでしょうか。`);
           }
         } else if (item.id === 'disinfection' || item.id === 'support24' || item.id === 'admin' || item.customType === 'junk') {
           if (firm && item.id === 'admin') {
@@ -386,35 +532,59 @@
     return lines.join('\n');
   }
 
+  function retractDerivedUi(message) {
+    for (const id of ['copyEmailBtn', 'mobileCopyBtn', 'emailPreview']) {
+      if (el(id)) el(id).disabled = true;
+    }
+    if (el('capHint')) el('capHint').textContent = message;
+    for (const id of ['itemsMeta', 'totalOut', 'savingsOut', 'targetOut', 'mobileSavingsOut', 'verdictSummary']) {
+      if (el(id)) el(id).textContent = '—';
+    }
+    if (el('emailPreview')) el('emailPreview').value = '';
+  }
+
   function renderAll() {
     const t = dict();
+    updateLawReviewBanner();
     const list = el('quoteList');
-    const invalid = state.rent === null;
-    el('rentInput').setAttribute('aria-invalid', String(invalid));
-    for (const id of ['copyEmailBtn', 'mobileCopyBtn', 'emailPreview']) {
-      if (el(id)) el(id).disabled = invalid;
-    }
-    el('addItemForm').hidden = invalid;
-    if (invalid) {
-      el('capHint').textContent = t.rentError;
+    const rentInvalid = invalidRent;
+    const mgmtInvalid = invalidMgmt;
+    const globalBlocked = rentInvalid || mgmtInvalid;
+
+    el('rentInput').setAttribute('aria-invalid', String(rentInvalid));
+    el('mgmtInput').setAttribute('aria-invalid', String(mgmtInvalid));
+    el('addItemForm').hidden = globalBlocked;
+
+    if (globalBlocked) {
       list.replaceChildren();
-      for (const id of ['itemsMeta', 'totalOut', 'savingsOut', 'targetOut', 'mobileSavingsOut', 'verdictSummary']) {
-        if (el(id)) el(id).textContent = '—';
-      }
-      el('emailPreview').value = '';
+      retractDerivedUi(rentInvalid ? t.rentError : t.mgmtError);
       return;
     }
-    const audited = state.items.map(item => ({ item, result: auditItem(item, state.rent, state.mgmt, t) }));
 
-    // Cap hint
-    const halfCap = Math.round(state.rent * 0.55);
-    const fullCap = Math.round(state.rent * 1.1);
-    el('capHint').textContent = formatTemplate(t.capHint, {
-      half: fmtYen(halfCap).slice(1),
-      full: fmtYen(fullCap).slice(1)
+    const eng = evaluateEngine();
+    const itemBlocked = !eng.ok;
+    const safeEng = eng.ok ? eng : CALC.compute({
+      monthlyRentJpy: String(state.rent),
+      mgmtFeeJpy: String(state.mgmt),
+      priorConsentForFullMonth: Boolean(state.priorConsentForFullMonth)
     });
 
-    // Render item rows
+    const halfCap = Number(safeEng.halfCapJpy || 0);
+    const fullCap = Number(safeEng.fullCapJpy || 0);
+    el('capHint').textContent = itemBlocked
+      ? t.fieldInvalidHint
+      : formatTemplate(t.capHint, {
+          half: fmtYen(halfCap).slice(1),
+          full: fmtYen(fullCap).slice(1)
+        });
+
+    const audited = state.items.map(item => ({
+      item,
+      result: itemBlocked
+        ? { status: 'ok', savings: 0, note: invalidFields.has(item.id) ? t.fieldInvalidHint : t.note_zero }
+        : auditItemFromEngine(item, eng, t)
+    }));
+
     const activeFocusedId = document.activeElement?.dataset?.itemInput || null;
     list.replaceChildren();
     let junkCount = 0;
@@ -439,7 +609,7 @@
       }
 
       const { name, sub } = itemDisplayName(item, t);
-      const isCompactZero = item.amount === 0 && !item.custom && !expandedZeroIds.has(item.id);
+      const isCompactZero = item.amount === 0 && !item.custom && !invalidFields.has(item.id) && !expandedZeroIds.has(item.id);
       if (isCompactZero) {
         const row = document.createElement('div');
         row.className = 'quote-row is-zero-compact';
@@ -513,28 +683,43 @@
       input.autocomplete = 'off';
       input.value = String(item.amount || 0);
       input.setAttribute('aria-label', name);
+      input.setAttribute('aria-invalid', String(invalidFields.has(item.id)));
       input.dataset.itemInput = item.id;
       input.onfocus = () => { input.select(); };
       input.oninput = () => {
         const prevAmount = item.amount;
-        const rawTrim = String(input.value || '').trim();
-        const val = parseYen(rawTrim);
+        const val = parseStrictYen(input.value, { allowEmptyAsZero: true });
+        if (val === null) {
+          invalidFields.add(item.id);
+          input.setAttribute('aria-invalid', 'true');
+          if (yenBox.classList) yenBox.classList.add('is-invalid');
+          const noteEl = row.querySelector('.row-note');
+          if (noteEl) noteEl.textContent = dict().fieldInvalidHint;
+          retractDerivedUi(dict().fieldInvalidHint);
+          return;
+        }
+        invalidFields.delete(item.id);
+        input.setAttribute('aria-invalid', 'false');
+        if (yenBox.classList) yenBox.classList.remove('is-invalid');
         item.amount = val;
-        if (rawTrim !== '') input.value = String(val);
         if (val > 0) {
           expandedZeroIds.delete(item.id);
-          const nextAudit = auditItem(item, state.rent, state.mgmt, dict());
-          if (
-            (prevAmount === 0 && (nextAudit.status === 'junk' || nextAudit.status === 'overcap' || item.id === 'key_exchange')) ||
-            nextAudit.status === 'overcap'
-          ) {
-            item.negotiate = true;
+          const nextEng = evaluateEngine();
+          if (nextEng.ok) {
+            const nextAudit = auditItemFromEngine(item, nextEng, dict());
+            if (
+              (prevAmount === 0 && (nextAudit.status === 'junk' || nextAudit.status === 'overcap' || item.id === 'key_exchange')) ||
+              nextAudit.status === 'overcap'
+            ) {
+              item.negotiate = true;
+            }
           }
         }
         saveState();
         updateTotalsAndNotes(row, item);
       };
       input.onblur = () => {
+        if (invalidFields.has(item.id)) return;
         input.value = String(item.amount || 0);
         if (item.amount === 0 && !item.custom) {
           expandedZeroIds.delete(item.id);
@@ -564,6 +749,7 @@
         remove.setAttribute('aria-label', t.removeItem + ' ' + name);
         remove.textContent = '×';
         remove.onclick = () => {
+          invalidFields.delete(item.id);
           state.items = state.items.filter(x => x.id !== item.id);
           saveState();
           renderAll();
@@ -586,12 +772,25 @@
       if (target) target.focus({ preventScroll: true });
     }
 
-    updateSummaryOutputs(audited, total, potentialSavings, flaggedSavings, junkCount, negCount, selectedCount);
+    if (itemBlocked) {
+      retractDerivedUi(t.fieldInvalidHint);
+      return;
+    }
+
+    for (const id of ['copyEmailBtn', 'mobileCopyBtn', 'emailPreview']) {
+      if (el(id)) el(id).disabled = false;
+    }
+    updateSummaryOutputs(audited, eng, total, potentialSavings, flaggedSavings, junkCount, negCount, selectedCount);
   }
 
   function updateTotalsAndNotes(changedRow, changedItem) {
     const t = dict();
-    const audited = state.items.map(item => ({ item, result: auditItem(item, state.rent, state.mgmt, t) }));
+    const eng = evaluateEngine();
+    if (!eng.ok) {
+      retractDerivedUi(t.fieldInvalidHint);
+      return;
+    }
+    const audited = state.items.map(item => ({ item, result: auditItemFromEngine(item, eng, t) }));
     const found = audited.find(x => x.item.id === changedItem.id);
     if (changedRow && found) {
       changedRow.dataset.status = found.result.status;
@@ -623,10 +822,13 @@
         potentialSavings += result.savings;
       }
     }
-    updateSummaryOutputs(audited, total, potentialSavings, flaggedSavings, junkCount, negCount, selectedCount);
+    for (const id of ['copyEmailBtn', 'mobileCopyBtn', 'emailPreview']) {
+      if (el(id)) el(id).disabled = false;
+    }
+    updateSummaryOutputs(audited, eng, total, potentialSavings, flaggedSavings, junkCount, negCount, selectedCount);
   }
 
-  function updateSummaryOutputs(audited, total, potentialSavings, flaggedSavings, junkCount, negCount, selectedCount) {
+  function updateSummaryOutputs(audited, eng, total, potentialSavings, flaggedSavings, junkCount, negCount, selectedCount) {
     const t = dict();
     const displaySavings = Math.min(total, selectedCount > 0 ? potentialSavings : flaggedSavings);
     const target = Math.max(0, total - displaySavings);
@@ -652,7 +854,7 @@
       });
     }
 
-    el('emailPreview').value = buildJapaneseEmail(audited);
+    el('emailPreview').value = buildJapaneseEmail(audited, eng);
   }
 
   // Language switching (Class A: ja + en)
@@ -706,35 +908,60 @@
   // Wire controls
   const rentInput = el('rentInput');
   const mgmtInput = el('mgmtInput');
+  const consentCheck = el('priorConsentCheck');
   const propertyInput = el('propertyInput');
-  rentInput.value = String(state.rent ?? '');
+  rentInput.value = String(state.rent);
   mgmtInput.value = String(state.mgmt);
+  if (consentCheck) consentCheck.checked = Boolean(state.priorConsentForFullMonth);
   propertyInput.value = state.property;
 
   rentInput.onfocus = () => { rentInput.select(); };
   rentInput.oninput = () => {
-    state.rent = parseRent(rentInput.value);
+    const val = parseStrictYen(rentInput.value);
+    if (val === null) {
+      invalidRent = true;
+      renderAll();
+      return;
+    }
+    invalidRent = false;
+    state.rent = val;
     saveState();
     renderAll();
   };
 
   mgmtInput.onfocus = () => { mgmtInput.select(); };
   mgmtInput.oninput = () => {
-    const rawTrim = String(mgmtInput.value || '').trim();
-    state.mgmt = parseYen(rawTrim);
-    if (rawTrim !== '') mgmtInput.value = String(state.mgmt);
+    const val = parseStrictYen(mgmtInput.value, { allowEmptyAsZero: true });
+    if (val === null) {
+      invalidMgmt = true;
+      renderAll();
+      return;
+    }
+    invalidMgmt = false;
+    state.mgmt = val;
     saveState();
     renderAll();
   };
-  mgmtInput.onblur = () => { mgmtInput.value = String(state.mgmt); };
+  mgmtInput.onblur = () => {
+    if (!invalidMgmt) mgmtInput.value = String(state.mgmt);
+  };
+
+  if (consentCheck) {
+    consentCheck.onchange = () => {
+      state.priorConsentForFullMonth = Boolean(consentCheck.checked);
+      saveState();
+      renderAll();
+    };
+  }
 
   propertyInput.oninput = () => {
     state.property = propertyInput.value.slice(0, 60);
     saveState();
-    if (state.rent === null) return;
+    const eng = evaluateEngine();
+    if (!eng.ok) return;
     const t = dict();
-    const audited = state.items.map(item => ({ item, result: auditItem(item, state.rent, state.mgmt, t) }));
-    el('emailPreview').value = buildJapaneseEmail(audited);
+    const audited = state.items.map(item => ({ item, result: auditItemFromEngine(item, eng, t) }));
+    el('emailPreview').value = buildJapaneseEmail(audited, eng);
   };
 
   function syncToneButtons() {
@@ -762,9 +989,11 @@
   el('sampleBtn').onclick = () => {
     undoSnapshot = { ...state, items: state.items.map(item => ({ ...item })) };
     expandedZeroIds.clear();
+    clearInvalidFlags();
     state = SAMPLE_PRESET();
     rentInput.value = String(state.rent);
     mgmtInput.value = String(state.mgmt);
+    if (consentCheck) consentCheck.checked = Boolean(state.priorConsentForFullMonth);
     propertyInput.value = state.property;
     syncToneButtons();
     saveState();
@@ -776,8 +1005,10 @@
   el('clearBtn').onclick = () => {
     undoSnapshot = { ...state, items: state.items.map(item => ({ ...item })) };
     expandedZeroIds.clear();
+    clearInvalidFlags();
     state.rent = 0;
     state.mgmt = 0;
+    state.priorConsentForFullMonth = false;
     state.property = '';
     for (const item of state.items) {
       item.amount = 0;
@@ -785,6 +1016,7 @@
     }
     rentInput.value = '0';
     mgmtInput.value = '0';
+    if (consentCheck) consentCheck.checked = false;
     propertyInput.value = '';
     saveState();
     renderAll();
@@ -793,22 +1025,41 @@
 
   el('undoBtn').onclick = () => {
     if (!undoSnapshot) return;
+    clearInvalidFlags();
     state = normalizeState(undoSnapshot);
     undoSnapshot = null;
     clearTimeout(undoTimer);
     el('undoBar').hidden = true;
-    rentInput.value = String(state.rent ?? '');
+    rentInput.value = String(state.rent);
     mgmtInput.value = String(state.mgmt);
+    if (consentCheck) consentCheck.checked = Boolean(state.priorConsentForFullMonth);
     propertyInput.value = state.property;
     syncToneButtons();
     saveState();
     renderAll();
   };
 
+  if (el('customAmount')) {
+    el('customAmount').oninput = () => {
+      const parsed = parseStrictYen(el('customAmount').value, { allowEmptyAsZero: true });
+      invalidCustomAmount = parsed === null;
+      el('customAmount').setAttribute('aria-invalid', String(invalidCustomAmount));
+    };
+  }
+
   el('addItemForm').onsubmit = event => {
     event.preventDefault();
     const label = el('customLabel').value.trim();
-    const amount = parseYen(el('customAmount').value);
+    const amount = parseStrictYen(el('customAmount').value, { allowEmptyAsZero: true });
+    if (amount === null) {
+      invalidCustomAmount = true;
+      el('customAmount').setAttribute('aria-invalid', 'true');
+      el('customAmount').focus();
+      showToast(dict().fieldInvalidHint);
+      return;
+    }
+    invalidCustomAmount = false;
+    el('customAmount').setAttribute('aria-invalid', 'false');
     const customType = el('customCategory').value;
     if (!label && amount === 0) {
       el('customLabel').focus();
@@ -852,7 +1103,7 @@
   }
 
   async function handleCopyEmail() {
-    if (state.rent === null) return;
+    if (!evaluateEngine().ok) return;
     const emailText = el('emailPreview').value;
     const ok = await copyTextSafe(emailText);
     showToast(ok ? dict().copiedToast : dict().copyFailedToast);

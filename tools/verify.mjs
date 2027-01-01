@@ -40,7 +40,7 @@ test('one portable file with same version, full license, and allowed static link
   assert.match(read('version.js').trim(), /^const RELEASE = 'v(?:\d{3}|[1-9]\d{3,})';$/);
   assert.ok(html.includes(read('version.js').trim()));
   const stripped = html
-    .replace(/<a id="otherApps" href="https:\/\/peterkuo\.github\.io\/webApps\/" target="_blank" rel="noopener noreferrer" data-text="otherApps">[^<]*<\/a>/g, '')
+    .replace(/<a id="moreApps" href="https:\/\/peterkuo\.github\.io\/webApps\/" target="_blank" rel="noopener noreferrer" data-text="otherApps">[^<]*<\/a>/g, '')
     .replace(/<a id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?[^"]*" target="_blank" rel="noopener noreferrer" data-text="feedback">[^<]*<\/a>/g, '');
   assert.doesNotMatch(stripped, /(?:href|src)\s*=|goatcounter|google-site-verification/i);
   assert.match(html, /id="feedback" href="https:\/\/peterkuo\.github\.io\/webApps\/feedback\/\?app=jp-rent-audit&amp;lang=en"/);
@@ -376,16 +376,19 @@ test('audit engine flags brokerage cap, junk fees and generates polite Japanese 
     tagName: tag.toUpperCase(),
     textContent: '',
     value: '',
+    checked: false,
     hidden: false,
+    disabled: false,
     dataset: {},
     style: {},
     className: '',
     children: [],
     options: [{ textContent: '' }],
-    classList: { toggle() {} },
+    classList: { toggle() {}, add() {}, remove() {} },
     add(opt) { this.options.push(opt); },
-    setAttribute() {},
-    removeAttribute() {},
+    setAttribute(k, v) { this['__attr_' + k] = v; },
+    getAttribute(k) { return this['__attr_' + k]; },
+    removeAttribute(k) { delete this['__attr_' + k]; },
     focus() {},
     select() {},
     append(...kids) { this.children.push(...kids); },
@@ -419,16 +422,37 @@ test('audit engine flags brokerage cap, junk fees and generates polite Japanese 
     createElement: tag => makeNode(tag),
     addEventListener() {}
   };
-  runInNewContext(read('version.js') + '\n' + read('locales.js') + '\n' + read('app.js'), {
+  const store = new Map();
+  const localStorageMock = {
+    getItem: k => store.has(k) ? store.get(k) : null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: k => store.delete(k)
+  };
+  const ctx = {
     document: doc,
     window: { addEventListener() {} },
     navigator: { languages: ['ja-JP'], language: 'ja-JP' },
     location: { protocol: 'https:', href: 'https://peterkuo.github.io/jp-rent-audit/', search: '', origin: 'https://peterkuo.github.io', pathname: '/jp-rent-audit/', reload() {} },
     history: { replaceState() {} },
-    URL, URLSearchParams, Option: class { constructor(text, value) { this.text = text; this.value = value; } },
-    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    URL, URLSearchParams, Intl,
+    Option: class { constructor(text, value) { this.text = text; this.value = value; } },
+    localStorage: localStorageMock,
     setTimeout, clearTimeout
-  });
+  };
+  ctx.globalThis = ctx;
+  ctx.self = ctx;
+  runInNewContext(
+    read('version.js') + '\n' +
+    read('locales.js') + '\n' +
+    read('calc-kit.js') + '\n' +
+    read('calc-descriptor.js') + '\n' +
+    read('calc.js') + '\n' +
+    read('app.js'),
+    ctx
+  );
+  assert.equal(ctx.jpRentAuditCalc.LAW_META.region, 'JP');
+  assert.equal(ctx.jpRentAuditCalc.LAW_META.reviewDue, '2027-01-01');
+  assert.equal(ctx.jpRentAuditCalc.LAW_META.effectiveFrom, '2019-10-01');
   assert.equal(doc.documentElement.lang, 'ja');
   assert.equal(getEl('totalOut').textContent, '¥530,500');
   const email = getEl('emailPreview').value;
@@ -461,6 +485,55 @@ test('audit engine flags brokerage cap, junk fees and generates polite Japanese 
   assert.match(firmEmail, /保険業法/);
   assert.match(firmEmail, /任意付帯サービス/);
 
+  // Test priorConsentForFullMonth toggle aligns with Takken-gyōhō Art. 46 (LAW-SPEC)
+  getEl('rentInput').value = '100,000';
+  getEl('rentInput').oninput();
+  const bInput = getEl('quoteList').children[0].children[1].children[0].children[1];
+  bInput.value = '110000';
+  bInput.oninput();
+  assert.equal(getEl('quoteList').children[0].dataset.status, 'negotiable');
+  getEl('priorConsentCheck').checked = true;
+  getEl('priorConsentCheck').onchange();
+  assert.equal(getEl('quoteList').children[0].dataset.status, 'ok');
+  const bInputConsent = getEl('quoteList').children[0].children[1].children[0].children[1];
+  bInputConsent.value = '120000';
+  bInputConsent.oninput();
+  assert.equal(getEl('quoteList').children[0].dataset.status, 'overcap');
+  assert.match(getEl('emailPreview').value, /1\.1ヶ月分/);
+  getEl('priorConsentCheck').checked = false;
+  getEl('priorConsentCheck').onchange();
+
+  // Test strict JP-RENT-AUDIT-P0-001 rejection across rent, mgmt, and line items (and full-width comma/digits)
+  getEl('rentInput').value = '１００，０００';
+  getEl('rentInput').oninput();
+  assert.equal(getEl('rentInput').getAttribute('aria-invalid'), 'false');
+  getEl('rentInput').value = '-1,000';
+  getEl('rentInput').oninput();
+  assert.equal(getEl('totalOut').textContent, '—');
+  assert.equal(getEl('copyEmailBtn').disabled, true);
+  getEl('rentInput').value = '123.45';
+  getEl('rentInput').oninput();
+  assert.equal(getEl('totalOut').textContent, '—');
+  getEl('rentInput').value = '85000';
+  getEl('rentInput').oninput();
+  assert.equal(getEl('copyEmailBtn').disabled, false);
+
+  getEl('mgmtInput').value = '-500';
+  getEl('mgmtInput').oninput();
+  assert.equal(getEl('totalOut').textContent, '—');
+  getEl('mgmtInput').value = '5000';
+  getEl('mgmtInput').oninput();
+  assert.equal(getEl('copyEmailBtn').disabled, false);
+
+  const itemBadInput = getEl('quoteList').children[1].children[1].children[0].children[1];
+  itemBadInput.value = '12.34';
+  itemBadInput.oninput();
+  assert.equal(getEl('totalOut').textContent, '—');
+  assert.equal(getEl('copyEmailBtn').disabled, true);
+  itemBadInput.value = '22000';
+  itemBadInput.oninput();
+  assert.equal(getEl('copyEmailBtn').disabled, false);
+
   // Test rent === 0 does not mark brokerage as 'ok'
   getEl('rentInput').value = '0';
   getEl('rentInput').oninput();
@@ -475,4 +548,72 @@ test('audit engine flags brokerage cap, junk fees and generates polite Japanese 
   getEl('undoBtn').onclick();
   assert.equal(getEl('rentInput').value, '120000');
   assert.equal(getEl('undoBar').hidden, true);
+});
+
+test('non-destructive v1 to v2 migration preserves legacy data and supports lossless rollback', () => {
+  const CK = createRequire(import.meta.url)('../calc-kit.js');
+  const legacyKey = 'jp-rent-audit.state.v1';
+  const v2Key = 'jp-rent-audit.state.v2';
+  const legacyPayload = {
+    schemaVersion: 1,
+    rent: 92000,
+    mgmt: 6000,
+    property: 'テスト物件',
+    tone: 'firm',
+    items: [
+      { id: 'brokerage', amount: 101200, negotiate: true },
+      { id: 'custom_abc', custom: true, label: '町内会費', customType: 'junk', amount: 3000, negotiate: true }
+    ]
+  };
+  const map = new Map([[legacyKey, JSON.stringify(legacyPayload)]]);
+  const adapter = {
+    get: k => map.has(k) ? map.get(k) : null,
+    set: (k, v) => { map.set(k, String(v)); return true; },
+    remove: k => { map.delete(k); return true; }
+  };
+  const makeCtrl = () => CK.createRevisionSafeStorage({
+    appId: 'jp-rent-audit',
+    legacyKey,
+    v2Key,
+    targetSchemaVersion: 2,
+    defaultState: { schemaVersion: 2, rent: 85000, mgmt: 5000, priorConsentForFullMonth: false, property: '', tone: 'soft', items: [] },
+    validateV2: s => s && s.schemaVersion === 2 && Number.isInteger(s.rent) && typeof s.priorConsentForFullMonth === 'boolean' && Array.isArray(s.items),
+    transformV1ToV2: s => ({ ...s, schemaVersion: 2, priorConsentForFullMonth: Boolean(s.priorConsentForFullMonth) }),
+    projectV2ToV1: s => ({ lossless: !s.priorConsentForFullMonth, v1State: { ...s, schemaVersion: 1 } }),
+    adapter
+  });
+  const ctrl = makeCtrl();
+  const loaded = ctrl.load();
+  assert.equal(loaded.status, 'migrated-v1-to-v2');
+  assert.equal(loaded.state.rent, 92000);
+  assert.equal(loaded.state.items.length, 2);
+  // Upgrade edit + lossless mirror back to v1
+  const edited = { ...loaded.state, rent: 95000 };
+  const saveRes = ctrl.save(edited);
+  assert.equal(saveRes.saved, true);
+  assert.equal(saveRes.mirrorState, 'synchronized');
+  // Simulate rollback to v1 -> v1 edit -> re-upgrade to v2
+  map.delete(v2Key);
+  const rolledBack = JSON.parse(map.get(legacyKey));
+  assert.equal(rolledBack.rent, 95000);
+  assert.equal(rolledBack.items.some(i => i.id === 'custom_abc'), true);
+  rolledBack.rent = 98000;
+  map.set(legacyKey, JSON.stringify(rolledBack));
+  const reupgraded = makeCtrl().load();
+  assert.equal(reupgraded.status, 'migrated-v1-to-v2');
+  assert.equal(reupgraded.state.rent, 98000);
+  assert.equal(reupgraded.state.items.some(i => i.id === 'custom_abc'), true);
+  // Corrupt v2 is preserved without clobbering from v1
+  map.set(v2Key, '{corrupt');
+  const corruptRes = makeCtrl().load();
+  assert.equal(corruptRes.status, 'corrupt-v2-preserved');
+  assert.equal(map.get(v2Key), '{corrupt');
+});
+
+test('law reviewDue notice triggers only after 2027-01-01 in Asia/Tokyo', () => {
+  const CK = createRequire(import.meta.url)('../calc-kit.js');
+  const calc = createRequire(import.meta.url)('../calc.js');
+  assert.equal(CK.checkLawReviewDue(calc.LAW_META, new Date('2026-12-31T14:59:59Z')).due, false);
+  assert.equal(CK.checkLawReviewDue(calc.LAW_META, new Date('2027-01-01T14:59:59Z')).due, false);
+  assert.equal(CK.checkLawReviewDue(calc.LAW_META, new Date('2027-01-01T15:00:00Z')).due, true);
 });
